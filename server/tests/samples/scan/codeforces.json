@@ -1,0 +1,5 @@
+{"status": "OK", "result": [
+  {"id": 9103, "name": "Sample Round 3 (Div. 2)", "type": "CF", "phase": "BEFORE", "durationSeconds": 7200, "startTimeSeconds": 1799937300},
+  {"id": 9104, "name": "Sample Round 4", "type": "CF", "phase": "BEFORE", "durationSeconds": 7200},
+  {"id": 9001, "name": "Sample Round 1", "type": "CF", "phase": "FINISHED", "durationSeconds": 7200, "startTimeSeconds": 1700000000}
+]}

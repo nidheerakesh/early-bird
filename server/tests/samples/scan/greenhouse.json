@@ -1,0 +1,6 @@
+{"jobs": [
+  {"id": 4001, "title": "Software Engineer Intern", "absolute_url": "https://jobs.sample.example/4001",
+   "location": {"name": "Bengaluru, India"}, "first_published": "2027-01-02T20:00:00-05:00"},
+  {"id": 4002, "title": "Machine Learning Engineer", "absolute_url": "https://jobs.sample.example/4002",
+   "location": {"name": "Remote - India"}}
+], "meta": {"total": 2}}
