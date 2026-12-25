@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Made up for tests, in the shape of an older Greenhouse page: a plain form. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Application for Data Analyst Intern at Heron Analytics</title>
+  </head>
+  <body>
+    <div id="header"><h1 class="app-title">Data Analyst Intern</h1><span class="company-name">at Heron Analytics</span></div>
+    <form id="application_form" action="/nowhere" method="post">
+      <input type="hidden" name="utf8" value="yes" />
+      <div class="field"><label for="first_name">First Name <span class="asterisk">*</span></label>
+        <input type="text" id="first_name" name="job_application[first_name]" aria-required="true" /></div>
+      <div class="field"><label for="last_name">Last Name <span class="asterisk">*</span></label>
+        <input type="text" id="last_name" name="job_application[last_name]" aria-required="true" /></div>
+      <div class="field"><label for="email">Email <span class="asterisk">*</span></label>
+        <input type="text" id="email" name="job_application[email]" value="typed.already@mail.example" /></div>
+      <div class="field"><label for="phone">Phone</label>
+        <input type="text" id="phone" name="job_application[phone]" maxlength="255" /></div>
+      <div class="field"><label>Degree <span class="asterisk">*</span>
+        <select id="q1" name="job_application[answers_attributes][0][answer_selected_options_attributes][0][question_option_id]">
+          <option value="">Please select</option><option value="1">B.Tech</option><option value="2">M.Tech</option></select></label></div>
+      <div class="field"><label>Current semester
+        <select id="q2" name="job_application[answers_attributes][1][x]">
+          <option value="">--</option><option value="1">First</option><option value="2">Second</option></select></label></div>
+      <div class="field"><label>What is your notice period? <span class="asterisk">*</span>
+        <input type="text" id="q3" name="job_application[answers_attributes][2][text_value]" /></label></div>
+      <div class="field"><label>In a few words, why data?
+        <input type="text" id="q4" maxlength="20" name="job_application[answers_attributes][3][text_value]" /></label></div>
+      <div class="field"><label><input type="checkbox" name="job_application[gdpr_consent_given]" value="1" /> I agree to the privacy notice</label></div>
+      <input type="submit" id="submit_app" value="Submit Application" />
+    </form>
+  </body>
+</html>
