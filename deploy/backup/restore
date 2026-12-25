@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Puts a backup back. Usage, as root:
+#   backup/restore <backup name | latest> <private key file>           replace the live data
+#   backup/restore --check <backup name | latest> <private key file>   only prove it can be read
+#   backup/restore --forget-old                                        delete what was replaced
+# See docs/backups.md for how to bring the private key here and take it away again.
+# shellcheck source=../lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+need age rclone
+
+sql() { in_postgres psql --username=postgres --no-psqlrc --quiet --tuples-only --no-align \
+  --set=ON_ERROR_STOP=1 "$@"; }
+usage() { stop "Usage: backup/restore [--check] <backup name | latest> <private key file>"; }
+
+if [[ ${1:-} == --forget-old ]]; then
+  sql --command='DROP DATABASE IF EXISTS app_before_restore'
+  in_files 'rm -rf /data/resumes/.before-restore'
+  say "Deleted the data from before the last restore."
+  exit
+fi
+check_only=false
+if [[ ${1:-} == --check ]]; then
+  check_only=true
+  shift
+fi
+[[ $# -eq 2 ]] || usage
+name=$1 key=$2
+[[ -r $key ]] || stop "Cannot read the private key file $key."
+remote=$(setting BACKUP_REMOTE)
+[[ $remote == *:?* ]] || stop "Set BACKUP_REMOTE in .env. See docs/backups.md."
+
+if [[ $name == latest ]]; then
+  name=$(rclone lsf --dirs-only "$remote" | tr -d / | grep -E '^backup-[0-9]{8}T[0-9]{6}Z$' |
+    sort | tail -n 1) || stop "No backup found at $remote."
+fi
+[[ $name =~ ^backup-[0-9]{8}T[0-9]{6}Z$ ]] || usage
+
+# The programs below would otherwise swallow the answer to the question.
+exec 3<&0 </dev/null
+umask 077
+work=$(mktemp -d /var/tmp/openings-restore.XXXXXX)
+clean_up() {
+  rm -rf "$work"
+  # Whatever is left over from a restore that stopped halfway.
+  sql --command='DROP DATABASE IF EXISTS app_restore' >/dev/null 2>&1 || true
+  in_files 'rm -rf /data/resumes/.restoring' >/dev/null 2>&1 || true
+}
+trap clean_up EXIT
+
+say "Fetching $name."
+rclone copy "$remote/$name" "$work"
+[[ -s $work/SHA256SUMS ]] || stop "$name is incomplete. Try an older one."
+(cd "$work" && sha256sum --check --quiet SHA256SUMS) || stop "$name is damaged. Try an older one."
+
+dc up -d --wait postgres
+if ! $check_only; then
+  [[ -z $(sql --command="SELECT 1 FROM pg_database WHERE datname = 'app_before_restore'") ]] ||
+    stop "Data from before an earlier restore is still here. When you are sure you do not need it, run: backup/restore --forget-old"
+  say "This replaces every account, application and resume on this server with those in $name."
+  printf 'Type restore to go on: '
+  read -r answer <&3 || answer=
+  [[ $answer == restore ]] || stop "Nothing was changed."
+fi
+
+# Everything is unpacked beside the live data first. If any step fails, the live data is untouched.
+say "Reading the database."
+sql --command='DROP DATABASE IF EXISTS app_restore'
+sql --set=name=app_restore --file=/opt/db/database.sql
+age --decrypt --identity "$key" "$work/database.age" |
+  in_postgres pg_restore --username=postgres --dbname=app_restore --single-transaction --exit-on-error
+say "Reading the resumes."
+in_files 'rm -rf /data/resumes/.restoring && mkdir /data/resumes/.restoring'
+age --decrypt --identity "$key" "$work/resumes.age" |
+  in_files 'tar -C /data/resumes/.restoring -xf -'
+
+users=$(sql --dbname=app_restore --command='SELECT count(*) FROM users')
+applications=$(sql --dbname=app_restore --command='SELECT count(*) FROM applications')
+resumes=$(sql --dbname=app_restore --command='SELECT count(*) FROM resumes')
+# Names are made by the app, so they are safe to pass one per line.
+# shellcheck disable=SC2016
+missing=$(sql --dbname=app_restore --command='SELECT storage_name FROM resumes' |
+  in_files 'cd /data/resumes/.restoring; n=0; while read -r f; do [ -f "$f" ] || n=$((n+1)); done; echo $n')
+say "$name holds $users accounts, $applications applications and $resumes resumes."
+[[ $missing == 0 ]] || say "Warning: the files of $missing resumes are not in this backup."
+
+if [[ $resumes != 0 ]]; then
+  # The key is only in the API's settings, so the API's own container tries it.
+  dc run --rm -T --no-deps api python - <<'PYTHON' ||
+import os, pathlib, sys
+from cryptography.fernet import Fernet, InvalidToken
+files = [f for f in pathlib.Path("/data/resumes/.restoring").iterdir() if f.is_file()]
+try:
+    for file in files[:1]:
+        Fernet(os.environ["RESUME_KEY"]).decrypt(file.read_bytes())
+except InvalidToken:
+    sys.exit(1)
+PYTHON
+    say "Warning: RESUME_KEY in .env does not open these resumes. Put the old key back in .env."
+fi
+
+if $check_only; then
+  say "The backup can be restored. Nothing on this server was changed."
+  exit
+fi
+
+say "Switching over."
+dc stop api worker
+sql --command="
+  SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+  WHERE datname IN ('app', 'app_restore') AND pid <> pg_backend_pid()" >/dev/null
+sql --single-transaction \
+  --command='ALTER DATABASE app RENAME TO app_before_restore' \
+  --command='ALTER DATABASE app_restore RENAME TO app'
+in_files 'set -e; cd /data/resumes; rm -rf .before-restore; mkdir .before-restore
+  find . -mindepth 1 -maxdepth 1 ! -name .before-restore ! -name .restoring \
+    -exec mv -t .before-restore {} +
+  find .restoring -mindepth 1 -maxdepth 1 -exec mv -t . {} +
+  rmdir .restoring'
+# Also brings an older backup's tables up to date.
+dc up -d
+say "Restored $name. Sign in and look around. Then delete the replaced data with:"
+say "  backup/restore --forget-old"

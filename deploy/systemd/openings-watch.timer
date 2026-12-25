@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check of the openings server, at 9:00 in India
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+# After a start, this leaves the app time to come up and catch up on a missed scan.
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

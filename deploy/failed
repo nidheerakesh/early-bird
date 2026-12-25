@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Emails the admin the last lines of a failed service. Run by systemd, with the service's name.
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+unit=${1:?}
+{
+  say "$unit failed on the server at $(TZ=Asia/Kolkata date '+%H:%M on %F') in India. What it said:"
+  say ""
+  journalctl --unit "$unit.service" --lines 20 --output cat --no-pager
+  say ""
+  say "To see more, sign in to the server and run: journalctl -u $unit"
+} | ./notify "$unit failed" -

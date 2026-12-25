@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Makes the .env file, with strong passwords. Usage: ./setup <server name>
+# Example: ./setup tracker.example.org
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+env_file=${ENV_FILE:-$here/.env}
+
+server_name=${1:-}
+if [[ $# -ne 1 || ! $server_name =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+  echo "Usage: ./setup <server name>, without https:// and without a slash" >&2
+  exit 2
+fi
+if [[ -e $env_file || -L $env_file ]]; then
+  echo "$env_file already exists, so nothing was changed." >&2
+  echo "Its passwords belong to your database and resumes. Edit it instead of making a new one." >&2
+  exit 1
+fi
+command -v openssl >/dev/null || { echo "Install openssl first." >&2; exit 1; }
+
+app_name=$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$here/../branding.json")
+password() { openssl rand -hex 32; }
+
+umask 077
+draft=$(mktemp "$env_file.XXXXXX")
+trap 'rm -f "$draft"' EXIT
+while IFS= read -r line; do
+  case $line in
+    SERVER_NAME=*) line="SERVER_NAME=$server_name" ;;
+    APP_NAME=*) line="APP_NAME='$app_name'" ;;
+    POSTGRES_PASSWORD= | OWNER_DB_PASSWORD= | APP_DB_PASSWORD=) line+=$(password) ;;
+    # A Fernet key: 32 random bytes in the URL-safe form of base64.
+    RESUME_KEY=) line+=$(openssl rand -base64 32 | tr '+/' '-_') ;;
+  esac
+  printf '%s\n' "$line"
+done <"$here/.env.example" >"$draft"
+# A hard link fails if .env has appeared in the meantime, where a move would replace it.
+ln "$draft" "$env_file"
+
+cat <<TEXT
+Made $env_file, readable only by you. Next:
+  1. Copy RESUME_KEY from it into your password manager. Without it, saved resumes are lost.
+  2. Open it in an editor and replace the made-up values: ALLOWED_EMAIL_DOMAIN, the SMTP lines,
+     MAIL_FROM and ADMIN_ALERT_EMAIL.
+  3. Start the server: docker compose up -d --build
+TEXT

@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell the admin that %i failed
+
+[Service]
+Type=oneshot
+ExecStart="@DEPLOY@/failed" %i

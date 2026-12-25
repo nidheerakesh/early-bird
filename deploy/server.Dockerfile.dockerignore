@@ -1,0 +1,10 @@
+# Nothing goes into the image unless it is named here.
+*
+!server/app
+!server/migrations
+!server/alembic.ini
+!server/pyproject.toml
+!deploy/server-requirements.txt
+**/__pycache__
+**/.env
+**/.env.*

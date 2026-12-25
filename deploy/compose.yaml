@@ -1,0 +1,187 @@
+# The whole server, for one machine with 1 GB of memory. Settings come from the .env file next to
+# this one, which ./setup makes. Start it with: docker compose up -d --build
+#
+# The memory limits of the four parts that keep running add up to 864 MB. Together they use about
+# 200 MB when idle. The limits leave room for their worst moments: many people uploading resumes at
+# once (api), and the largest page the scan may read (worker). Docker lets each part use as much
+# swap again as it has memory, so the machine needs a swap file. docs/server-on-azure.md makes one.
+name: openings
+
+x-safe: &safe
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-server: &server
+  <<: *safe
+  image: openings-server
+  build:
+    context: ..
+    dockerfile: deploy/server.Dockerfile
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 100
+
+# Only what each part needs is passed on. In particular, the API and worker never get the
+# password of the role that owns the tables.
+x-common-settings: &common-settings
+  ENVIRONMENT: production
+  APP_NAME: ${APP_NAME:-EarlyBird}
+  DATABASE_URL: postgresql+psycopg://app_login:${APP_DB_PASSWORD:?Run ./setup first}@postgres:5432/app
+  ALLOWED_EMAIL_DOMAIN: ${ALLOWED_EMAIL_DOMAIN:?Set it in .env}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
+  ALERT_MAILBOX: ${ALERT_MAILBOX:-}
+
+services:
+  postgres:
+    <<: *safe
+    image: postgres:17.12-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    user: postgres
+    command: ["postgres", "-c", "config_file=/opt/db/postgresql.conf"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./setup first}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD:?Run ./setup first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run ./setup first}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./postgres:/opt/db:ro
+      - ./postgres/start.sql:/docker-entrypoint-initdb.d/start.sql:ro
+    tmpfs: ["/tmp:size=32m,mode=1777", "/var/run/postgresql:uid=999,gid=999,mode=0775"]
+    networks: [data]
+    mem_limit: 192m
+    pids_limit: 100
+    stop_grace_period: 1m
+    healthcheck:
+      # Over TCP, because the first start answers on the socket before it is ready.
+      test: ["CMD", "pg_isready", "--quiet", "--host=127.0.0.1", "--dbname=app"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+      start_interval: 2s
+
+  migrate:
+    <<: *server
+    restart: "no"
+    command: ["sh", "-ec", "alembic upgrade head && python -m app.cli seed-sources"]
+    environment:
+      <<: *common-settings
+      MIGRATION_DATABASE_URL: postgresql+psycopg://app_owner:${OWNER_DB_PASSWORD:?Run ./setup first}@postgres:5432/app
+    networks: [data]
+    mem_limit: 224m
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *server
+    environment:
+      <<: *common-settings
+      RESUME_KEY: ${RESUME_KEY:?Run ./setup first}
+      RESUME_DIR: /data/resumes
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      # Caddy is the only way in, and it sets the caller's address itself. See the Caddyfile.
+      TRUSTED_PROXY: "true"
+    volumes: ["resumes:/data/resumes"]
+    networks: [web, data]
+    mem_limit: 320m
+    stop_grace_period: 30s
+    depends_on: &after-migrate
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=4)
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+      start_interval: 3s
+
+  worker:
+    <<: *server
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *common-settings
+      ALERT_MAILBOX_PASSWORD: ${ALERT_MAILBOX_PASSWORD:-}
+      ALERT_IMAP_HOST: ${ALERT_IMAP_HOST:-imap.gmail.com}
+      SCAN_HOUR_IST: ${SCAN_HOUR_IST:-7}
+      SCAN_MINUTE_IST: ${SCAN_MINUTE_IST:-0}
+      SCAN_USER_AGENT: ${SCAN_USER_AGENT:-OpeningsTrackerBot/0.1}
+      JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
+      ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}
+      KAGGLE_KEY: ${KAGGLE_KEY:-}
+    networks: [outside, data]
+    mem_limit: 288m
+    stop_grace_period: 1m
+    depends_on: *after-migrate
+    healthcheck:
+      # Whether it can still reach the database. ./watch checks that the daily scan ran.
+      test:
+        - CMD
+        - python
+        - -c
+        - import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'].replace('+psycopg', ''), connect_timeout=4).close()
+      interval: 5m
+      timeout: 10s
+      retries: 2
+      start_period: 1m
+
+  caddy:
+    <<: *safe
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "10002:10002"
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set it in .env}
+    # The only port open to the internet. Port 80 is not needed: see the Caddyfile.
+    ports: ["443:8443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    networks: [web]
+    mem_limit: 64m
+    pids_limit: 100
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8090/"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  # Not started with the rest. backup/ uses it to read and write the resume folder.
+  files:
+    <<: *server
+    profiles: [tools]
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    volumes: ["resumes:/data/resumes"]
+    network_mode: none
+    mem_limit: 64m
+
+networks:
+  web:
+  outside:
+  data:
+    internal: true
+
+volumes:
+  database:
+  resumes:
+  certificates:
+  caddy-config:
