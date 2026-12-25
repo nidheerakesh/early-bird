@@ -1,0 +1,5 @@
+# What the build makes
+dist/
+dist-dev/
+release/
+.test-build/

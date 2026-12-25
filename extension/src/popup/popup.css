@@ -1,0 +1,216 @@
+/* build.mjs puts the desktop app's colours in front of this file. */
+* {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: light dark;
+}
+body {
+  width: 380px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px/20px "IBM Plex Sans", system-ui, sans-serif;
+}
+#app {
+  min-height: 160px;
+}
+h1,
+h2,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+h1,
+h2,
+strong,
+summary,
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+h2 {
+  font-size: 16px;
+  line-height: 22px;
+}
+ul {
+  list-style: none;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+form,
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+section + section {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.muted {
+  color: var(--muted);
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.break {
+  overflow-wrap: anywhere;
+}
+input,
+select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+button,
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover,
+a.button:hover {
+  background: var(--surface);
+}
+button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+button.primary:hover {
+  background: var(--accent-strong);
+}
+button.quiet {
+  min-height: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--muted);
+}
+button.quiet:hover {
+  color: var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row > .primary {
+  flex: 1;
+}
+.box {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.box.problem {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.box.look {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+.box.done {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.box > * + * {
+  margin-top: 8px;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 8px 12px;
+}
+.counts > div + div {
+  border-left: 1px solid var(--line);
+}
+.counts dt {
+  color: var(--muted);
+}
+.counts dd {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.counts .look dd {
+  color: var(--warning);
+}
+.counts .missing dd {
+  color: var(--danger);
+}
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+summary {
+  cursor: pointer;
+  min-height: 24px;
+}
+details li {
+  padding: 6px 0 0;
+}
+details li p {
+  overflow-wrap: anywhere;
+}

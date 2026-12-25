@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Made up for tests, in the shape of a newer Greenhouse page. The form itself is greenhouse-app.jsx. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Application for Machine Learning Intern at Tern Labs</title>
+    <style>
+      body { font: 16px/1.5 sans-serif; max-width: 640px; margin: 24px auto; }
+      .field-wrapper, .select__container, .file-upload { margin: 16px 0; }
+      label, .upload-label { display: block; }
+      input[type=text], input[type=tel], input[type=email], textarea { width: 100%; box-sizing: border-box; padding: 8px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .trap { position: absolute; left: -5000px; }
+    </style>
+  </head>
+  <body>
+    <form id="job-alerts"><input type="email" name="alert_email" aria-label="Email" /></form>
+    <div class="job__title"><h1>Machine Learning Intern</h1></div>
+    <div id="root"></div>
+    <script src="greenhouse-app.js"></script>
+  </body>
+</html>
