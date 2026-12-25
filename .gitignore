@@ -1,0 +1,30 @@
+# Settings and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.age
+# Data that must never be published
+/data/
+/backups/
+server/data/
+fixtures-private/
+*.sqlite
+*.sqlite3
+*.db
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+# Node and Rust
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+# Editors
+.DS_Store
+.idea/
+.vscode/
