@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Writes latest.json, the file the app reads to find out about a newer version.
+
+Usage: update-manifest <version> <address the files will have> <folder with the files>
+Each package needs its signature, a .sig file, next to it.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+version, address, folder = sys.argv[1], sys.argv[2].rstrip("/"), Path(sys.argv[3])
+platforms = {}
+# An app installed from a .deb must get a .deb, and an AppImage an AppImage.
+for key, ending in (("linux-x86_64-deb", ".deb"), ("linux-x86_64-appimage", ".AppImage")):
+    [package] = folder.glob(f"*{ending}")
+    signature = package.with_name(package.name + ".sig").read_text().strip()
+    platforms[key] = {"url": f"{address}/{package.name}", "signature": signature}
+(folder / "latest.json").write_text(
+    json.dumps({"version": version, "platforms": platforms}, indent=2) + "\n"
+)

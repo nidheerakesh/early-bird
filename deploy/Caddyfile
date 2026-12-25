@@ -1,0 +1,76 @@
+{
+	admin off
+	# Compose publishes this as 443, so Caddy needs no right to open low ports.
+	https_port {$HTTPS_PORT:8443}
+
+	# Port 80 is closed. Certificates are asked for and proven over 443 alone (the TLS-ALPN
+	# challenge). The way that needs port 80 is off, because every try would fail and count
+	# towards the certificate service's limit. Nothing listens on port 80 to send people on.
+	cert_issuer acme {
+		disable_http_challenge
+	}
+	auto_https disable_redirects
+
+	servers {
+		# No HTTP/3, because only TCP is open. A slow or idle caller is cut off.
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			read_body 60s
+			write 2m
+			idle 2m
+		}
+	}
+
+	# There is no access log. Error lines would hold the address, headers and link of the request
+	# that failed, so those parts are removed.
+	log default {
+		format filter {
+			request>headers delete
+			request>uri delete
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>tls delete
+		}
+	}
+}
+
+{$SERVER_NAME} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		Cache-Control no-store
+		-Server
+		-Via
+	}
+
+	@api path /api/*
+	handle @api {
+		# A little above the app's 5 MB resume limit, to leave room for the form around the file.
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy {$API_ADDRESS:api:8000} {
+			# The app limits tries per caller by the last address in X-Forwarded-For. Caddy throws
+			# away what the caller sent there and writes the address that really connected. That holds
+			# as long as "trusted_proxies" is not set, so do not set it.
+			header_up -Forwarded
+			header_up -X-Real-IP
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
+
+# For Docker's health check only. It cannot be reached from outside the container.
+http://127.0.0.1:{$HEALTH_PORT:8090} {
+	bind 127.0.0.1
+	respond "OK"
+}

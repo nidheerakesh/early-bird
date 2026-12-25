@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly backup of the openings server, at 2:30 in India
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 UTC
+RandomizedDelaySec=10m
+# If the server was off then, it runs once it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

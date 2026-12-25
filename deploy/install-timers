@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sets up the nightly backup and the daily check. Usage: sudo ./install-timers
+# Run it again if this folder moves.
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+[[ $EUID -eq 0 ]] || stop "Run it with sudo."
+[[ $deploy != *[\|\&\\%\"\$]* ]] || stop "Move the repository to a folder with a simpler name."
+need age rclone curl flock
+
+for unit in systemd/*; do
+  sed "s|@DEPLOY@|$deploy|" "$unit" >"/etc/systemd/system/${unit##*/}"
+done
+systemctl daemon-reload
+systemctl enable --now openings-backup.timer openings-watch.timer
+systemctl list-timers 'openings-*' --no-pager

@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# Starts the whole server with made-up settings and tries the promises this folder makes: what the
+# API's database login may do, what Caddy lets through, and that a backup really comes back after
+# everything is destroyed. It uses its own containers, volumes and settings, and removes them.
+#
+# Needs Docker, age, rclone and curl. HTTPS_PORT says where Caddy listens, if not on 443.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+work=$(mktemp -d)
+export COMPOSE_PROJECT_NAME=openings-test ENV_FILE=$work/env STATE_DIR=$work/state
+export RCLONE_CONFIG=$work/rclone.conf
+https=https://localhost:${HTTPS_PORT:-443}
+unset HTTPS_PORT
+# shellcheck source=../lib.sh
+source "$here/../lib.sh"
+
+finish() {
+  local code=$?
+  if ((code)); then
+    say "FAILED. The last lines of the containers' logs:"
+    dc logs --tail 25 || true
+  fi
+  docker rm --force "$COMPOSE_PROJECT_NAME-address" >/dev/null 2>&1 || true
+  dc --profile tools down --volumes --timeout 5 >/dev/null 2>&1 || true
+  rm -rf "$work"
+  exit "$code"
+}
+trap finish EXIT
+passed=0
+ok() {
+  passed=$((passed + 1))
+  say "ok $passed  $1"
+}
+fail() {
+  say "not ok  $1"
+  exit 1
+}
+# is <what> <expected> <actual>
+is() { if [[ $2 == "$3" ]]; then ok "$1"; else fail "$1: expected '$2', got '$3'"; fi; }
+# refuses <what> <pattern in the message> <command...>
+refuses() {
+  local what=$1 pattern=$2 said
+  shift 2
+  if said=$("$@" 2>&1 </dev/null); then fail "$what: it was allowed"; fi
+  if grep -qE "$pattern" <<<"$said"; then ok "$what"; else fail "$what: $said"; fi
+}
+web() { curl --silent --insecure --max-time 20 "$@"; }
+sign_in() {
+  web --json '{"email": "asha@college.example", "password": "only for this test", "client": "desktop"}' "$@" \
+    "$https/api/auth/signin"
+}
+# as_person <file with the answer to signing in> <curl's arguments...>
+as_person() {
+  local token
+  token=$(sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' "$1")
+  web --header "Authorization: Bearer $token" "${@:2}"
+}
+as_app() {
+  in_postgres psql "host=127.0.0.1 user=app_login dbname=${DB:-app}" --no-psqlrc --quiet \
+    --tuples-only --no-align --set=ON_ERROR_STOP=1 --command="$1"
+}
+# Everything in the database and resume folder, as text that can be compared.
+snapshot() {
+  # The two lines left out hold a random word that differs in every dump.
+  in_postgres pg_dump --username=postgres app | grep -vE '^\\(un)?restrict ' >"$1.sql"
+  in_files 'cd /data/resumes && find . -path ./.before-restore -prune -o -type f -exec sha256sum {} + | sort' >"$1.files"
+}
+set_to() { sed -i "s|^$1=.*|$1=$2|" "$env_file"; }
+
+say "--- Settings"
+../deploy/setup localhost >/dev/null
+is "settings are readable by their owner only" 600 "$(stat -c %a "$env_file")"
+before=$(sha256sum "$env_file")
+refuses "setup will not replace existing settings" "already exists" ./setup localhost
+is "the existing settings are unchanged" "$before" "$(sha256sum "$env_file")"
+# Late in the day, so that starting the worker does not make it read real sites.
+set_to SCAN_HOUR_IST 23
+set_to SCAN_MINUTE_IST 59
+set_to SMTP_HOST ""
+
+say "--- Start"
+dc build --quiet
+dc up -d --wait --wait-timeout 180 >/dev/null 2>&1 || true
+is "every part is running and healthy" "api caddy postgres worker" \
+  "$(dc ps --format '{{.Service}} {{.Health}}' | sed -n 's/ healthy$//p' | sort | xargs)"
+dc exec -T api python - <"$here/people.py"
+
+say "--- What the API's database login may do"
+is "it is no superuser and cannot skip row security, nor can any role it belongs to" "" \
+  "$(as_app "SELECT rolname FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER') AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)")"
+is "it belongs only to app_rw" "app_login app_rw" \
+  "$(as_app "SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER')")"
+is "it owns no table" 0 "$(as_app "SELECT count(*) FROM pg_class WHERE relowner = current_user::regrole")"
+is "row security is on and forced on every table of the app" "alembic_version" \
+  "$(as_app "SELECT string_agg(relname, ' ') FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm') AND NOT (relrowsecurity AND relforcerowsecurity)")"
+is "with no user set it sees nobody" 0 "$(as_app 'SELECT count(*) FROM users')"
+is "system work sees no applications or resumes" 0 \
+  "$(as_app "SET app.system = 'on'; SELECT (SELECT count(*) FROM applications) + (SELECT count(*) FROM resumes)")"
+is "as one person it sees one resume" 1 "$(as_app "
+  SET app.system = 'on';
+  DO \$\$ BEGIN PERFORM set_config('app.user_id', (SELECT id::text FROM users LIMIT 1), false); END \$\$;
+  SET app.system = 'off';
+  SELECT count(*) FROM resumes")"
+refuses "it cannot turn row security off for itself" "row-level security" \
+  as_app 'SET row_security = off; SELECT * FROM users'
+refuses "it cannot turn row security off for a table" "must be owner" \
+  as_app 'ALTER TABLE users DISABLE ROW LEVEL SECURITY'
+refuses "it cannot remove a rule" "must be owner" as_app 'DROP POLICY own ON resumes'
+refuses "it cannot empty a table" "permission denied" as_app 'TRUNCATE resumes'
+refuses "it cannot become the owner" "permission denied" as_app 'SET ROLE app_owner'
+refuses "it cannot become the superuser" "permission denied" as_app 'SET ROLE postgres'
+refuses "it cannot give itself more rights" "permission denied" as_app 'ALTER ROLE app_login BYPASSRLS'
+refuses "it cannot run programs on the server" "permission denied" as_app "COPY (SELECT 1) TO PROGRAM 'id'"
+refuses "it cannot open other databases" "permission denied" env DB=postgres bash -c \
+  "$(declare -f as_app in_postgres dc); env_file=$env_file; as_app 'SELECT 1'"
+is "the API is not told the owner's password" "" "$(dc exec -T api env | grep -E 'MIGRATION|OWNER|POSTGRES' || true)"
+
+say "--- Caddy"
+# Certificates have to work with port 80 closed.
+is "443 is the only port of the server that is published" "443" \
+  "$(docker compose --file compose.yaml --env-file "$env_file" config | sed -n 's/^ *published: "\(.*\)"$/\1/p' | xargs)"
+is "certificates are never asked for over port 80" '"http":{"disabled":true}' \
+  "$(dc exec -T --env SERVER_NAME=tracker.example.org caddy caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null |
+    grep -o '"http":{"disabled":true}')"
+web --dump-header "$work/headers" --output /dev/null "$https/api/health"
+for header in strict-transport-security x-content-type-options x-frame-options referrer-policy content-security-policy; do
+  grep -qi "^$header:" "$work/headers" || fail "the $header header is missing"
+done
+ok "security headers are sent"
+is "the server does not say what it runs on" "" "$(grep -iE '^(server|via|x-powered-by):' "$work/headers" || true)"
+is "only /api is reachable" 404 "$(web --output /dev/null --write-out '%{http_code}' "$https/openapi.json")"
+is "a person can sign in" 200 "$(sign_in --output "$work/signed-in" --write-out '%{http_code}')"
+{ printf '%%PDF-1.7\n' && head -c $((5 * 1024 * 1024 - 9)) /dev/urandom; } >"$work/resume.pdf"
+is "a resume of exactly 5 MB can be uploaded" 201 "$(as_person "$work/signed-in" --output "$work/uploaded" \
+  --write-out '%{http_code}' --form label=Largest --form "file=@$work/resume.pdf;type=application/pdf" "$https/api/resumes")"
+dc stop api >/dev/null 2>&1
+dc run --detach --use-aliases --name "$COMPOSE_PROJECT_NAME-address" --volume "$here/address.py:/address.py:ro" \
+  api python /address.py >/dev/null 2>&1
+address() { web --retry 10 --retry-delay 1 --fail --retry-all-errors "$@" "$https/api/address"; }
+real=$(address)
+[[ $real =~ ^[0-9a-f.:]+$ ]] || fail "the app was not told the caller's address: $real"
+is "a made-up X-Forwarded-For is thrown away" "$real" "$(address --header 'X-Forwarded-For: 203.0.113.9')"
+is "so are several, and other ways to say it" "$real" "$(address --header 'X-Forwarded-For: 203.0.113.9, 203.0.113.8' \
+  --header 'X-Forwarded-For: 203.0.113.7' --header 'X-Real-IP: 203.0.113.6' --header 'Forwarded: for=203.0.113.5')"
+size_of() { head -c "$1" /dev/zero | web --data-binary @- "${@:2}" "$https/api/size"; }
+is "a body of 5.9 MB gets through" 5900000 "$(size_of 5900000)"
+is "one of 6.1 MB is refused before it reaches the API" 413 \
+  "$(size_of 6100000 --output /dev/null --write-out '%{http_code}')"
+docker rm --force "$COMPOSE_PROJECT_NAME-address" >/dev/null
+web --output /dev/null --header 'Authorization: Bearer header-secret' "$https/api/health?token=query-secret" || true
+is "a failed request leaves no link, token or address in the logs" "" \
+  "$(dc logs caddy 2>&1 | grep -E 'query-secret|header-secret|remote_ip|/api/' || true)"
+dc stop worker >/dev/null 2>&1
+
+say "--- Backup"
+age-keygen -o "$work/key.txt" 2>/dev/null
+refuses "a backup without settings fails" "BACKUP_PUBLIC_KEY" backup/backup
+set_to BACKUP_PUBLIC_KEY "$(grep -o 'AGE-SECRET-KEY.*' "$work/key.txt")"
+refuses "a private key on the server is refused" "private key" backup/backup
+set_to BACKUP_PUBLIC_KEY "$(age-keygen -y "$work/key.txt")"
+printf '[elsewhere]\ntype = alias\nremote = %s\n' "$work/cloud" >"$RCLONE_CONFIG"
+mkdir -p "$work/cloud"
+set_to BACKUP_REMOTE elsewhere:backups
+snapshot "$work/before"
+backup/backup
+stored=$(ls "$work/cloud/backups")
+is "a backup is three files" "SHA256SUMS database.age resumes.age" "$(cd "$work/cloud/backups/$stored" && echo *)"
+is "nothing in it can be read without the key" "" \
+  "$(grep -laE 'asha|bilal|college\.example|PGDMP' "$work/cloud/backups/$stored"/* || true)"
+
+old=backup-$(date -u -d '31 days ago' +%Y%m%dT%H%M%SZ) recent=backup-$(date -u -d '29 days ago' +%Y%m%dT%H%M%SZ)
+mkdir -p "$work/cloud/backups/"{"$old","$recent",holiday-photos}
+touch "$work/cloud/backups/"{"$old","$recent",holiday-photos}/file
+dc stop postgres >/dev/null 2>&1
+if backup/backup >/dev/null 2>&1; then fail "a backup without a database was called good"; fi
+is "a failed backup stores and deletes nothing" 4 "$(find "$work/cloud/backups" -mindepth 1 -maxdepth 1 | wc -l)"
+dc up -d --wait postgres >/dev/null 2>&1
+sleep 1 # Two backups in one second would have the same name.
+backup/backup >/dev/null
+is "only backups older than 30 days are deleted" "no yes yes" \
+  "$(for d in "$old" "$recent" holiday-photos; do [[ -e $work/cloud/backups/$d ]] && echo yes || echo no; done | xargs)"
+rm -r "$work/cloud/backups/$recent"
+
+say "--- Restore"
+backup/restore --check latest "$work/key.txt"
+is "checking a backup leaves no copy behind" "app postgres template0 template1" \
+  "$(in_postgres psql -U postgres -qtAX -c 'SELECT datname FROM pg_database ORDER BY 1' | xargs)"
+cp -r "$work/cloud/backups/$stored" "$work/good"
+printf 'x' >>"$work/cloud/backups/$stored/database.age"
+refuses "a damaged backup is refused" "damaged" backup/restore "$stored" "$work/key.txt"
+(cd "$work/cloud/backups/$stored" && sha256sum database.age resumes.age >SHA256SUMS)
+refuses "so is one whose checksums were changed to match" "failed to decrypt|authenticat|unexpected" bash -c "echo restore | backup/restore $stored $work/key.txt"
+snapshot "$work/untouched"
+if ! cmp "$work/before.sql" "$work/untouched.sql" || ! cmp "$work/before.files" "$work/untouched.files"; then
+  fail "a restore that failed changed the live data"
+fi
+ok "a restore that fails leaves the live data alone"
+rm -r "$work/cloud/backups/$stored" && mv "$work/good" "$work/cloud/backups/$stored"
+
+dc --profile tools down --volumes --timeout 5 >/dev/null 2>&1
+is "the server's data is destroyed" "" "$(docker volume ls --quiet --filter label=com.docker.compose.project=$COMPOSE_PROJECT_NAME)"
+echo restore | backup/restore "$stored" "$work/key.txt"
+dc stop api worker >/dev/null 2>&1
+snapshot "$work/after"
+diff "$work/before.sql" "$work/after.sql" || fail "the database differs after a restore"
+ok "the database is the same, line for line ($(grep -c '' "$work/after.sql") lines)"
+diff "$work/before.files" "$work/after.files" || fail "the resumes differ after a restore"
+ok "the resume files are the same ($(grep -c '' "$work/after.files") files)"
+is "each restored resume opens with RESUME_KEY" "3" "$(dc run --rm -T --no-deps api python - <<'PYTHON'
+import os, pathlib
+from cryptography.fernet import Fernet
+key = Fernet(os.environ["RESUME_KEY"])
+files = [f for f in pathlib.Path("/data/resumes").iterdir() if f.is_file()]
+print(sum(key.decrypt(f.read_bytes()).startswith(b"%PDF") for f in files))
+PYTHON
+)"
+is "the API's login still sees nobody by itself" 0 "$(as_app 'SELECT count(*) FROM users')"
+refuses "a second restore waits until the replaced data is dealt with" "forget-old" \
+  bash -c "echo restore | backup/restore latest $work/key.txt"
+backup/restore --forget-old >/dev/null
+is "the replaced data can be deleted" "app postgres template0 template1" \
+  "$(in_postgres psql -U postgres -qtAX -c 'SELECT datname FROM pg_database ORDER BY 1' | xargs)"
+dc up -d --wait --wait-timeout 180 >/dev/null 2>&1 || true
+is "the restored server answers" 200 "$(web --output /dev/null --write-out '%{http_code}' "$https/api/health")"
+sign_in --output "$work/signed-in" || true
+as_person "$work/signed-in" --output "$work/back.pdf" \
+  "$https/api/resumes/$(sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$work/uploaded")/file"
+cmp "$work/resume.pdf" "$work/back.pdf" || fail "the resume uploaded before is not the one that came back"
+ok "a person can sign in again and download the resume they had uploaded"
+
+say "All $passed checks passed."

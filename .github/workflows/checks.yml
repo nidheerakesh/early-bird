@@ -1,0 +1,120 @@
+# Runs on every push and pull request, including those from people outside the project. It uses no
+# secrets, and can only read the repository.
+name: Checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: No secrets committed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: .github/scripts/no-secrets
+
+  server:
+    name: Server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run: { working-directory: server }
+    services:
+      postgres:
+        image: postgres:17.12-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_PASSWORD: only-for-this-run
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready --host 127.0.0.1" --health-interval 3s --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            server/pyproject.toml
+            deploy/server-requirements.txt
+      # The same versions the server image is built with.
+      - run: uv venv --python 3.13 && uv pip install -e '.[dev]' -c ../deploy/server-requirements.txt
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/ruff format --check .
+      - run: .venv/bin/pytest
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://postgres:only-for-this-run@localhost:5432/postgres
+
+  desktop:
+    name: Desktop app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run: { working-directory: desktop }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      # The Rust part includes the built screens, so this comes before it.
+      - run: npm run build
+      - name: Install what Tauri needs on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libssl-dev libdbus-1-dev libxdo-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: desktop/src-tauri }
+      - run: cargo check --locked --all-targets
+        working-directory: desktop/src-tauri
+      - run: cargo test --locked
+        working-directory: desktop/src-tauri
+
+  extension:
+    name: Chrome extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      # The extension has its own package.json. Until that folder is merged there is nothing to do.
+      - if: hashFiles('extension/package-lock.json') != ''
+        working-directory: extension
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  deploy:
+    name: Server setup and restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age rclone shellcheck
+      - name: Check the scripts
+        run: >-
+          shellcheck -x -P SCRIPTDIR .github/scripts/no-secrets deploy/setup deploy/lib.sh deploy/notify
+          deploy/watch deploy/failed deploy/install-timers deploy/backup/* deploy/tests/stack
+      - name: Start the whole server, then back up, destroy and restore it
+        run: deploy/tests/stack

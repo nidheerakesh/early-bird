@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Copies the database and resumes to storage outside this server, encrypted.
+# Runs every night from openings-backup.timer. To run it now: sudo systemctl start openings-backup
+# shellcheck source=../lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+need age rclone flock
+
+public_key=$(setting BACKUP_PUBLIC_KEY)
+remote=$(setting BACKUP_REMOTE)
+keep_days=$(setting BACKUP_KEEP_DAYS 30)
+[[ $public_key != AGE-SECRET-KEY* ]] ||
+  stop "BACKUP_PUBLIC_KEY holds the private key. Take it off this server and make a new pair."
+[[ $public_key == age1* ]] || stop "Set BACKUP_PUBLIC_KEY in .env. See docs/backups.md."
+[[ $remote == *:?* ]] || stop "Set BACKUP_REMOTE in .env. See docs/backups.md."
+[[ $keep_days =~ ^[1-9][0-9]*$ ]] || stop "BACKUP_KEEP_DAYS must be a whole number of days, 1 or more."
+
+umask 077
+mkdir -p "$state_dir"
+exec 9>"$state_dir/backup.lock"
+flock -n 9 || stop "Another backup is still running."
+
+# Only encrypted files are ever written to this machine's disk.
+work=$(mktemp -d /var/tmp/openings-backup.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+name=backup-$(date -u +%Y%m%dT%H%M%SZ)
+mkdir "$work/$name"
+
+# The database goes first. A resume added in between is then an extra file, not a missing one.
+in_postgres pg_dump --username=postgres --format=custom app |
+  age --recipient "$public_key" >"$work/$name/database.age"
+# tar ends with 1 when a file changed or went away while it was reading, which is harmless here.
+in_files 'tar -C /data/resumes --exclude=./.before-restore -cf - . || [ $? -eq 1 ]' |
+  age --recipient "$public_key" >"$work/$name/resumes.age"
+(cd "$work/$name" && sha256sum database.age resumes.age >SHA256SUMS)
+
+rclone copy "$work/$name" "$remote/$name"
+rclone check --quiet --one-way "$work/$name" "$remote/$name"
+date -u +%s >"$state_dir/last-backup"
+say "Stored $name ($(du -sh "$work/$name" | cut -f1))."
+
+# Reached only after a good upload, so a run of failed backups never deletes the last good one.
+# The age comes from the name, because some cloud drives change a file's date.
+oldest=$(date -u -d "$keep_days days ago" +%Y%m%dT%H%M%SZ)
+rclone lsf --dirs-only "$remote" | tr -d / | while IFS= read -r old; do
+  [[ $old =~ ^backup-([0-9]{8}T[0-9]{6}Z)$ ]] || continue
+  if [[ ${BASH_REMATCH[1]} < $oldest ]]; then
+    rclone purge "$remote/$old"
+    say "Deleted $old, older than $keep_days days."
+  fi
+done

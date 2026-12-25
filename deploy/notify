@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Emails the admin. Usage: notify <subject> <file with the message, or - for standard input>
+# It talks to the email provider directly, so it still works when Docker or the app does not.
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+need curl
+[[ $# -eq 2 ]] || stop "Usage: notify <subject> <file>"
+
+to=$(setting ADMIN_ALERT_EMAIL)
+from=$(setting MAIL_FROM)
+host=$(setting SMTP_HOST)
+[[ -n $to && -n $from && -n $host ]] || stop "Cannot send email: fill in the SMTP lines, MAIL_FROM and ADMIN_ALERT_EMAIL in .env."
+
+# curl's settings go through a pipe, so the password never shows in the list of running programs.
+quoted() { sed 's/\\/\\\\/g; s/"/\\"/g' <<<"$1"; }
+{
+  printf 'From: %s <%s>\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n' \
+    "$(setting APP_NAME)" "$from" "$to" "$(tr -d '\r\n' <<<"$1")" "$(date -R)"
+  printf 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n'
+  sed 's/\r*$/\r/' "$2"
+} | curl --silent --show-error --max-time 60 --ssl-reqd --upload-file - \
+  --config <(
+    printf 'url = "smtp://%s:%s"\n' "$host" "$(setting SMTP_PORT 587)"
+    printf 'mail-from = "%s"\nmail-rcpt = "%s"\n' "$(quoted "$from")" "$(quoted "$to")"
+    [[ -z $(setting SMTP_USER) ]] ||
+      printf 'user = "%s:%s"\n' "$(quoted "$(setting SMTP_USER)")" "$(quoted "$(setting SMTP_PASSWORD)")"
+  )

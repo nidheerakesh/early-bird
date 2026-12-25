@@ -1,0 +1,40 @@
+# Opens a pull request when something the project uses has a newer version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: pip
+    # The second folder holds the exact versions the server image installs.
+    directories: [/server, /deploy]
+    schedule: { interval: weekly }
+    groups:
+      server: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directories: [/desktop, /extension]
+    schedule: { interval: weekly }
+    groups:
+      screens: { update-types: [minor, patch] }
+
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule: { interval: weekly }
+    groups:
+      app: { update-types: [minor, patch] }
+
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: weekly }
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule: { interval: weekly }
+    ignore:
+      # A new main version of Postgres cannot open the old one's files. docs/server-on-azure.md
+      # says how to move.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
