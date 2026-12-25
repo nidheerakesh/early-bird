@@ -1,0 +1,52 @@
+Delivered-To: tracker.alerts+TOKEN@mail.example
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@linkedin.com header.s=s1 header.b=abc123;
+       spf=pass (google.com: domain of asha+caf_=x@college.example designates 192.0.2.10 as permitted sender) smtp.mailfrom="asha+caf_=x@college.example";
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=linkedin.com
+X-Forwarded-To: tracker.alerts+TOKEN@mail.example
+X-Forwarded-For: asha@college.example tracker.alerts+TOKEN@mail.example
+Delivered-To: asha@college.example
+From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: Asha Example <asha@college.example>
+Subject: "ml intern": 2 new jobs
+Message-ID: <sample-linkedin@linkedin.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=UTF-8
+
+Your job alert for ml intern
+
+Machine Learning Intern
+Example Robotics
+Bengaluru, Karnataka, India
+View job: https://www.linkedin.com/comm/jobs/view/4000000001/?trackingId=abc&midToken=secret
+
+---------------------------------------------------------
+Software Engineer Intern
+Sample Systems
+India (Remote)
+View job: https://www.linkedin.com/comm/jobs/view/4000000002/?trackingId=def&midToken=secret
+
+--b1
+Content-Type: text/html; charset=UTF-8
+
+<html><head><title>Alert</title><style>.x{color:red}</style></head><body>
+<div style="display:none">Machine Learning Intern at Example Robotics and more</div>
+<h2>Your job alert for ml intern</h2>
+<table>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/view/4000000001/?trackingId=abc&amp;midToken=secret"><img src="https://media.example/1.png" alt="Example Robotics"></a></td>
+<td><table><tr><td><a href="https://www.linkedin.com/comm/jobs/view/4000000001/?trackingId=abc&amp;midToken=secret">Machine Learning Intern</a></td></tr>
+<tr><td><p>Example Robotics &middot; Bengaluru, Karnataka, India (On-site)</p></td></tr>
+<tr><td>Actively recruiting</td></tr></table></td></tr>
+<tr><td></td><td><table><tr><td><a href="https://www.linkedin.com/comm/jobs/view/4000000002/?trackingId=def&amp;midToken=secret">Software Engineer Intern</a></td></tr>
+<tr><td><p>Sample Systems &middot; India (Remote)</p></td></tr>
+<tr><td>3 connections work here</td></tr></table></td></tr>
+</table>
+<a href="https://www.linkedin.com/comm/jobs/search/?keywords=ml">See all jobs</a>
+<p><a href="https://www.linkedin.com/comm/jobs/alerts/1234567">Manage job alerts</a></p>
+<p>This email was intended for Asha Example. <a href="https://www.linkedin.com/comm/psettings/unsubscribe">Unsubscribe</a></p>
+</body></html>
+
+--b1--

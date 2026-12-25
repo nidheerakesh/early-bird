@@ -1,0 +1,19 @@
+Delivered-To: tracker.alerts+TOKEN@mail.example
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@devpost.com header.s=s1 header.b=abc123;
+       spf=pass (google.com: domain of asha+caf_=x@college.example designates 192.0.2.10 as permitted sender) smtp.mailfrom="asha+caf_=x@college.example";
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=devpost.com
+X-Forwarded-To: tracker.alerts+TOKEN@mail.example
+X-Forwarded-For: asha@college.example tracker.alerts+TOKEN@mail.example
+Delivered-To: asha@college.example
+From: Devpost <support@devpost.com>
+To: Asha Example <asha@college.example>
+Subject: Hackathons for you
+Message-ID: <sample-devpost@devpost.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+
+<html><body><h1>Recommended hackathons for you</h1>
+<div><a href="https://example-ai-challenge.devpost.com/?ref_content=email">Example AI Challenge</a><p>Build something helpful</p><p>Online</p><p>$5,000 in prizes</p></div>
+<div><a href="https://sample-hack.devpost.com/">Sample Hack 2027</a><p>Hosted by Example Foundation</p><p>Hyderabad, India</p></div>
+<p><a href="https://info.devpost.com/">About</a> <a href="https://devpost.com/settings">Email preferences</a></p></body></html>

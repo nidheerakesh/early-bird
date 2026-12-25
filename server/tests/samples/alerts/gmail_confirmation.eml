@@ -1,0 +1,27 @@
+Delivered-To: tracker.alerts+TOKEN@mail.example
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@google.com header.s=s1 header.b=abc123;
+       spf=pass (google.com: domain of asha+caf_=x@college.example designates 192.0.2.10 as permitted sender) smtp.mailfrom="asha+caf_=x@college.example";
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=google.com
+X-Forwarded-To: tracker.alerts+TOKEN@mail.example
+X-Forwarded-For: asha@college.example tracker.alerts+TOKEN@mail.example
+Delivered-To: asha@college.example
+From: Gmail Team <forwarding-noreply@google.com>
+To: Asha Example <asha@college.example>
+Subject: (#123456789) Gmail Forwarding Confirmation - Receive Mail from asha@college.example
+Message-ID: <sample-gmail_confirmation@google.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+asha@college.example has requested to automatically forward mail to your email
+address tracker.alerts+TOKEN@mail.example.
+Confirmation code: 123456789
+
+To allow asha@college.example to automatically forward mail to your address,
+please click the link below to confirm the request:
+
+https://mail-settings.google.com/mail/vf-%5Bsample%5D-made-up
+
+If you accidentally clicked the link, please click this link to cancel:
+
+https://mail-settings.google.com/mail/uf-%5Bsample%5D-made-up
