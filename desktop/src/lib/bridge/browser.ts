@@ -30,8 +30,13 @@ async function send(path: string, init: RequestInit, query?: Query): Promise<Res
   } catch {
     throw new OfflineError();
   }
-  if ([502, 503, 504].includes(response.status)) throw new OfflineError();
-  if (!response.ok) throw toApiError(response.status, await response.json().catch(() => null));
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    // The proxy answers 502 to 504 without a body when the server is down. With one, the
+    // server itself is explaining a problem, such as an email that could not be sent.
+    if ([502, 503, 504].includes(response.status) && !body?.detail) throw new OfflineError();
+    throw toApiError(response.status, body);
+  }
   return response;
 }
 

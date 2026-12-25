@@ -7,14 +7,14 @@ Status: ○ not started, ✱ in progress, ✓ merged
 | # | Feature | Branch | Status |
 | --- | --- | --- | --- |
 | 0 | Base: database, data isolation, API outline, app shell | `main` | ✓ |
-| 1 | Accounts, profile and resumes | `feature/accounts` | ✱ |
-| 2 | Openings list and eligibility | `feature/openings` | ✱ |
-| 3 | Daily scan | `feature/scanner` | ✱ |
-| 4 | Application tracking | `feature/tracking` | ✱ |
-| 5 | Morning email and alert mailbox | `feature/email` | ✱ |
+| 1 | Accounts, profile and resumes | `feature/accounts` | ✓ |
+| 2 | Openings list and eligibility | `feature/openings` | ✓ |
+| 3 | Daily scan | `feature/scanner` | ✓ |
+| 4 | Application tracking | `feature/tracking` | ✓ |
+| 5 | Morning email and alert mailbox | `feature/email` | ✓ |
 | 6 | Desktop app: sign-in, offline copy, packaging | `feature/desktop-shell` | ✱ |
-| 7 | Desktop screens: openings and applications | `feature/desktop-lists` | ✱ |
-| 8 | Desktop screens: profile, settings and admin | `feature/desktop-account` | ✱ |
+| 7 | Desktop screens: openings and applications | `feature/desktop-lists` | ✓ |
+| 8 | Desktop screens: profile, settings and admin | `feature/desktop-account` | ✓ |
 | 9 | Chrome extension for easy apply | `feature/extension` | ✱ |
 | 10 | Server setup, backups, automated checks and guides | `feature/deploy` | ✱ |
 | 11 | Everything working together | `main` | ○ |
@@ -23,50 +23,50 @@ Status: ○ not started, ✱ in progress, ✓ merged
 
 **May touch:** `server/app/accounts/**`, `server/tests/test_accounts*.py`, `server/tests/test_profile*.py`
 
-- [ ] Sign-up limited to the college domain, with an emailed code, consent and password reset
-- [ ] Sign-in with the college or verified personal email, sessions that can be ended, rate limits
-- [ ] Profile, and encrypted resumes checked by type and size
-- [ ] Export everything, delete everything, privacy policy text
-- [ ] Admins can make other users admins, and see nothing private
+- [x] Sign-up limited to the college domain, with an emailed code, consent and password reset
+- [x] Sign-in with the college or verified personal email, sessions that can be ended, rate limits
+- [x] Profile, and encrypted resumes checked by type and size
+- [x] Export everything, delete everything, privacy policy text
+- [x] Admins can make other users admins, and see nothing private
 
 ## 2. Openings list and eligibility
 
 **May touch:** `server/app/openings/**` except `drafts.py`, `server/tests/test_openings*.py`
 
-- [ ] Saving: duplicates merged, changes updated, missing ones closed, admin corrections kept
-- [ ] Only India or remote, only the listed fields, no senior roles
-- [ ] Filters, sorting, eligibility per user with a reason, "Show all"
-- [ ] Sources added and edited by admins, suggested by users
-- [ ] Openings for the morning email
+- [x] Saving: duplicates merged, changes updated, missing ones closed, admin corrections kept
+- [x] Only India or remote, only the listed fields, no senior roles
+- [x] Filters, sorting, eligibility per user with a reason, "Show all"
+- [x] Sources added and edited by admins, suggested by users
+- [x] Openings for the morning email
 
 ## 3. Daily scan
 
 **May touch:** `server/app/scanner/**`, `server/tests/test_scan*.py`, `server/tests/samples/scan/**`
 
-- [ ] Polite reader: robots.txt every run, request spacing, size and time limits
-- [ ] Readers for the 10 starting sources
-- [ ] Readers for JSearch, Adzuna, Kaggle, Codeforces, MLH and Devfolio, with their limits
-- [ ] A failed source keeps its openings, a blocked one is paused
-- [ ] Scan history and manual scan for admins
+- [x] Polite reader: robots.txt every run, request spacing, size and time limits
+- [x] Readers for the 10 starting sources
+- [x] Readers for JSearch, Adzuna, Kaggle, Codeforces, MLH and Devfolio, with their limits
+- [x] A failed source keeps its openings, a blocked one is paused
+- [x] Scan history and manual scan for admins
 
 ## 4. Application tracking
 
 **May touch:** `server/app/tracking/**`, `server/tests/test_tracking*.py`
 
-- [ ] Track an opening, add by hand, edit, delete, with separate stages for hackathons
-- [ ] Full status history, "No response" after 30 quiet days
-- [ ] CSV template and import that never adds the same row twice
-- [ ] Submissions recorded from the extension
-- [ ] Email draft with the resume attached
+- [x] Track an opening, add by hand, edit, delete, with separate stages for hackathons
+- [x] Full status history, "No response" after 30 quiet days
+- [x] CSV template and import that never adds the same row twice
+- [x] Submissions recorded from the extension
+- [x] Email draft with the resume attached
 
 ## 5. Morning email and alert mailbox
 
 **May touch:** `server/app/digest/**`, `server/app/alerts/**`, `server/tests/test_digest*.py`, `server/tests/test_alerts*.py`, `server/tests/samples/alerts/**`
 
-- [ ] One opt-in digest per person and day, and messages to the admin about failed scans
-- [ ] A private forwarding address per user, with Gmail's confirmation shown in the app
-- [ ] Alert emails from LinkedIn, Naukri, Internshala, Devpost and Unstop become private openings
-- [ ] Only known senders accepted, emails deleted after reading
+- [x] One opt-in digest per person and day, and messages to the admin about failed scans
+- [x] A private forwarding address per user, with Gmail's confirmation shown in the app
+- [x] Alert emails from LinkedIn, Naukri, Internshala, Devpost and Unstop become private openings
+- [x] Only known senders accepted, emails deleted after reading
 
 ## 6. Desktop app: sign-in, offline copy, packaging
 
@@ -82,19 +82,19 @@ Status: ○ not started, ✱ in progress, ✓ merged
 
 **May touch:** `desktop/src/screens/openings/**`, `desktop/src/screens/applications/**`
 
-- [ ] Openings list, filters, details, "Show all", Unpaid and Expected labels
-- [ ] Save or mark as applied from an opening
-- [ ] Applications list, history, manual add, CSV import, email draft
-- [ ] Both lists readable offline
+- [x] Openings list, filters, details, "Show all", Unpaid and Expected labels
+- [x] Save or mark as applied from an opening
+- [x] Applications list, history, manual add, CSV import, email draft
+- [x] Both lists readable offline
 
 ## 8. Desktop screens: profile, settings and admin
 
 **May touch:** `desktop/src/screens/profile/**`, `desktop/src/screens/settings/**`, `desktop/src/screens/admin/**`
 
-- [ ] Profile and saved answers, resumes
-- [ ] Theme, morning email, personal email, password, signed-in devices, export and delete
-- [ ] Guide for forwarding job alerts
-- [ ] Admin: sources, suggestions, corrections, scan history, users
+- [x] Profile and saved answers, resumes
+- [x] Theme, morning email, personal email, password, signed-in devices, export and delete
+- [x] Guide for forwarding job alerts
+- [x] Admin: sources, suggestions, corrections, scan history, users
 
 ## 9. Chrome extension for easy apply
 

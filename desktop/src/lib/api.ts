@@ -7,7 +7,6 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { bridge, OfflineError, type Query } from "./bridge";
 import { useConnection } from "./connection";
 
@@ -29,15 +28,19 @@ export function useApi<T>(
   options: { query?: Query; enabled?: boolean } = {},
 ): UseQueryResult<T, Error> {
   const { online, report } = useConnection();
-  const result = useQuery<T, Error>({
+  return useQuery<T, Error>({
     queryKey: [...key, path, options.query ?? {}],
-    queryFn: () => bridge.request<T>("GET", path, { query: options.query }),
+    queryFn: () =>
+      bridge.request<T>("GET", path, { query: options.query }).catch((error: unknown) => {
+        // Reported here, not from the stored result: an old error must not mark the app
+        // offline again after it has reconnected.
+        report(error);
+        throw error;
+      }),
     enabled: online && (options.enabled ?? true),
     retry: (count, error) => !(error instanceof OfflineError) && count < 1,
     placeholderData: (previous) => previous,
   });
-  useEffect(() => report(result.error), [report, result.error]);
-  return result;
 }
 
 export function useChange<Input, Result = unknown>(

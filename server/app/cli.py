@@ -18,6 +18,8 @@ def create_admin(email: str) -> None:
     with system_session() as session:
         user = session.scalar(select(User).where(User.email == email))
         if user:
+            if user.email_verified_at is None:
+                sys.exit("This address signed up but never confirmed its code. Do that first.")
             user.role = Role.admin
             session.commit()
             print(f"{email} is now an admin.")

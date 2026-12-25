@@ -9,7 +9,12 @@ import "./styles.css";
 document.title = APP_NAME;
 
 const client = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true } },
+  defaultOptions: {
+    // "always": the browser's own idea of being offline would pause requests, and then the
+    // screens would wait forever instead of showing the offline copy.
+    queries: { staleTime: 30_000, refetchOnWindowFocus: true, networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
 });
 
 void startTheme().finally(() => {

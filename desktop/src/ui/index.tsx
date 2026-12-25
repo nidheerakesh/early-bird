@@ -304,7 +304,7 @@ export function Dialog({
       aria-labelledby={id}
       onClose={onClose}
       className={cx(
-        "bg-bg text-ink border-line m-auto max-h-[85vh] w-full overflow-y-auto rounded border p-6",
+        "bg-bg text-ink border-line m-auto max-h-[85vh] w-[calc(100%-3rem)] overflow-y-auto rounded border p-6",
         wide ? "max-w-3xl" : "max-w-md",
       )}
     >
@@ -374,7 +374,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={useMemo(() => show, [show])}>
       {children}
-      <div aria-live="polite" className="fixed right-6 bottom-6 z-50 flex flex-col gap-2">
+      <div aria-live="polite" className="pointer-events-none fixed right-6 bottom-6 z-50 flex flex-col gap-2">
         {toasts.map((toast) => (
           <div
             key={toast.id}
