@@ -17,7 +17,7 @@ Status: ○ not started, ✱ in progress, ✓ merged
 | 8 | Desktop screens: profile, settings and admin | `feature/desktop-account` | ✓ |
 | 9 | Chrome extension for easy apply | `feature/extension` | ✓ |
 | 10 | Server setup, backups, automated checks and guides | `feature/deploy` | ✓ |
-| 11 | Everything working together | `main` | ○ |
+| 11 | Everything working together | `main` | ✓ |
 
 ## 1. Accounts, profile and resumes
 
@@ -117,8 +117,8 @@ Status: ○ not started, ✱ in progress, ✓ merged
 
 ## 11. Everything working together
 
-- [ ] Sign up, scan, save, apply and track, on the real server, app and extension
-- [ ] Two users side by side, neither seeing the other's data
-- [ ] Offline start with the last synced lists
-- [ ] Memory use of the server against its 1 GB
-- [ ] Security review
+- [x] Sign up, scan, save, apply and track, on the real server, app and extension
+- [x] Two users side by side, neither seeing the other's data
+- [x] Offline start with the last synced lists
+- [x] Memory use of the server against its 1 GB
+- [x] Security review

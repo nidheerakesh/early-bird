@@ -19,6 +19,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       screens: { update-types: [minor, patch] }
+    ignore:
+      # Other tools here have to support a new main version of TypeScript first.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: cargo
     directory: /desktop/src-tauri
@@ -29,6 +33,10 @@ updates:
   - package-ecosystem: docker
     directory: /deploy
     schedule: { interval: weekly }
+    ignore:
+      # The checks run on Python 3.13, so the server image stays on it too.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose
     directory: /deploy
