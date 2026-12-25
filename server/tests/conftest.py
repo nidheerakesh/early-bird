@@ -18,11 +18,13 @@ ADMIN_URL = make_url(
 )
 DB_NAME = f"test_{uuid4().hex[:12]}"
 LOGIN = f"login_{uuid4().hex[:12]}"
+# Made fresh for each run, so nothing in this public repository looks like a real password.
+PASSWORD = uuid4().hex
 
 os.environ.update(
-    DATABASE_URL=ADMIN_URL.set(username=LOGIN, password="test", database=DB_NAME).render_as_string(
-        hide_password=False
-    ),
+    DATABASE_URL=ADMIN_URL.set(
+        username=LOGIN, password=PASSWORD, database=DB_NAME
+    ).render_as_string(hide_password=False),
     MIGRATION_DATABASE_URL=ADMIN_URL.set(database=DB_NAME).render_as_string(hide_password=False),
     ENVIRONMENT="development",
     ALLOWED_EMAIL_DOMAIN="college.example",
@@ -54,7 +56,7 @@ def _admin(sql: str, database: str = "postgres") -> None:
 def database():
     _admin(f"CREATE DATABASE {DB_NAME}")
     command.upgrade(Config(str(SERVER_DIR / "alembic.ini")), "head")
-    _admin(f"CREATE ROLE {LOGIN} LOGIN PASSWORD 'test' IN ROLE app_rw")
+    _admin(f"CREATE ROLE {LOGIN} LOGIN PASSWORD '{PASSWORD}' IN ROLE app_rw")
     yield
     get_engine().dispose()
     _admin(f"DROP DATABASE {DB_NAME} WITH (FORCE)")
@@ -99,7 +101,7 @@ def make_person():
             user = User(
                 email=f"{name}@college.example",
                 email_verified_at=clock.now(),
-                password_hash=security.hash_password("correct horse battery"),
+                password_hash=security.hash_password(PASSWORD),
                 role=role,
                 consent_version="1",
                 consent_at=clock.now(),

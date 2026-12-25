@@ -14,7 +14,7 @@ from app.db import system_session, user_session
 from app.digest import content
 from app.enums import ApplicationStatus
 from app.models import Application, DigestLog, JobState, Opening, Profile, User
-from app.openings.service import openings_for_digest
+from app.openings.service import openings_for_digest, shared_twins
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +133,10 @@ def _gather(session: Session, user_id: UUID, since: datetime, day: date) -> list
         )
         for application, opening, due in saved
     ]
+    # A saved alert opening and its copy on the shared list are the same opening to the reader.
+    copies = shared_twins(session, user_id)
     listed = {application.opening_id for application, _, _ in saved}
+    listed |= {copies[id_] for id_ in listed if id_ in copies}
 
     found = openings_for_digest(session, user_id, since)
     new_ids = {opening.id for opening in found.new}

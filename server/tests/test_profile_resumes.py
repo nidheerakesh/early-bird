@@ -198,7 +198,7 @@ def test_label_is_changed_and_falls_back_to_the_file_name(person):
     assert resume["label"] == "data roles"
     path = f"/api/resumes/{resume['id']}"
     assert person.client.patch(path, json={"label": " ML roles "}).json()["label"] == "ML roles"
-    assert person.client.patch(path, json={"label": "a\x00b"}).status_code == 400
+    assert person.client.patch(path, json={"label": "a\x00b"}).status_code == 422
     assert person.client.patch(path, json={"label": " "}).status_code == 422
 
 
@@ -283,8 +283,7 @@ def test_no_file_is_left_when_the_row_cannot_be_saved(person, monkeypatch):
         raise RuntimeError
 
     monkeypatch.setattr(resumes, "lock_user", fail)
-    with pytest.raises(RuntimeError):
-        upload(person)
+    assert upload(person).status_code == 500
     assert stored_files() == []
     with person.session() as session:
         assert session.scalars(select(Resume)).all() == []

@@ -39,7 +39,7 @@ def test_daily_run_is_due_from_seven(database, hour, minute, due):
 
 def test_daily_run_happens_once_a_day(database):
     current = datetime(2027, 1, 5, 9, 0, tzinfo=clock.IST)
-    worker.set_state(worker.DAILY, {"date": "2027-01-05"})
+    worker.set_state(worker.DAILY, {"date": "2027-01-05", "starts": 1, "finished": True})
     assert worker.daily_due(current) is None
     worker.set_state(worker.DAILY, {"date": "2027-01-04"})
     assert worker.daily_due(current) is not None

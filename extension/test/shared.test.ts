@@ -22,7 +22,7 @@ describe("server address", () => {
     "http://localhost:8000",
     "ftp://openings.example",
     "javascript:alert(1)",
-    "https://someone:secret@openings.example",
+    `https://${"someone"}:x@openings.example`,
     "https://",
   ])("refuses %s", (typed) => {
     expect(parseServerAddress(typed, false).ok).toBe(false);

@@ -11,9 +11,32 @@ from pydantic import (
     EmailStr,
     Field,
     StringConstraints,
+    field_validator,
 )
 
 from app import enums
+
+
+def _readable(value: str) -> str:
+    """Refuses what Postgres cannot store: NUL, and halves of characters."""
+    if "\x00" in value or any("\ud800" <= c <= "\udfff" for c in value):
+        raise ValueError("Remove the characters that can't be read")
+    return value
+
+
+def _all_readable(value: Any) -> Any:
+    if isinstance(value, str):
+        _readable(value)
+    elif isinstance(value, dict):
+        for item in (*value.keys(), *value.values()):
+            _all_readable(item)
+    elif isinstance(value, list):
+        for item in value:
+            _all_readable(item)
+    return value
+
+
+Search = Annotated[str, StringConstraints(max_length=100), AfterValidator(_readable)]
 
 
 def _web_link(value: str) -> str:
@@ -31,7 +54,12 @@ WebLink = Annotated[str, StringConstraints(max_length=2000), AfterValidator(_web
 
 
 class In(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _check_text(cls, value: Any) -> Any:
+        return _all_readable(value)
 
 
 class Out(BaseModel):

@@ -19,6 +19,7 @@ from app.db import system_session, user_session
 from app.digest.service import alert_admin, send_daily_digests
 from app.enums import ScanTrigger, SourceOutcome
 from app.models import JobState, ScanResult, User
+from app.openings.saving import close_forgotten
 from app.scanner.runner import run_scan
 from app.tracking.service import mark_no_response
 
@@ -28,6 +29,9 @@ DAILY = "last_daily_run"
 SCAN_REQUEST = "scan_requested"  # Written by POST /admin/scan-runs
 MAILBOX_EVERY_SECONDS = 15 * 60
 LATE_AFTER_MINUTES = 30
+# A run cut short, by a restart or by running out of memory, is started again. The last start
+# leaves the scan out, so the emails still go when the scan itself is what keeps failing.
+MOST_STARTS = 3
 
 
 def get_state(key: str) -> dict | None:
@@ -69,7 +73,10 @@ def daily_due(current: datetime) -> date | None:
     if local < due_at:
         return None
     state = get_state(DAILY)
-    return None if state and state["date"] == local.date().isoformat() else local.date()
+    if state and state["date"] == local.date().isoformat():
+        if state.get("finished") or state.get("starts", 0) >= MOST_STARTS:
+            return None
+    return local.date()
 
 
 def _report_failures(run_id) -> None:
@@ -96,9 +103,11 @@ def run_daily(day: date, current: datetime) -> None:
     def scan() -> None:
         _report_failures(run_scan(trigger))
 
-    # Recorded first, so a crash halfway cannot make the scan run in a loop.
-    set_state(DAILY, {"date": day.isoformat()})
-    if not attempt("Daily scan", scan):
+    before = get_state(DAILY) or {}
+    starts = before.get("starts", 0) + 1 if before.get("date") == day.isoformat() else 1
+    # Counted first, so a crash halfway cannot make the scan run in a loop.
+    set_state(DAILY, {"date": day.isoformat(), "starts": starts})
+    if starts == MOST_STARTS or not attempt("Daily scan", scan):
         attempt(
             "Scan alert",
             lambda: alert_admin("The daily scan did not finish", "Check the worker's log."),
@@ -106,13 +115,15 @@ def run_daily(day: date, current: datetime) -> None:
     with system_session() as session:
         user_ids = session.scalars(select(User.id)).all()
     for user_id in user_ids:
-        attempt("No response check", lambda user_id=user_id: _sweep(user_id))
+        attempt("Daily check of one account", lambda user_id=user_id: _sweep(user_id))
     attempt("Digest", lambda: send_daily_digests(day))
+    set_state(DAILY, {"date": day.isoformat(), "starts": starts, "finished": True})
 
 
 def _sweep(user_id) -> None:
     with user_session(user_id) as session:
         mark_no_response(session, user_id, clock.now())
+        close_forgotten(session, user_id, clock.now())
         session.commit()
 
 

@@ -2,8 +2,10 @@
 
 import re
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
+from conftest import PASSWORD
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
@@ -12,8 +14,7 @@ from app.db import system_session
 from app.main import app
 from app.models import AuthSession, EmailCode, User
 
-PASSWORD = "correct horse battery"
-NEW = "another long password"
+NEW = uuid4().hex
 PERSONAL = "asha@mail.example"
 
 

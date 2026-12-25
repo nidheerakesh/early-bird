@@ -3,7 +3,7 @@
 import re
 from datetime import date
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +15,7 @@ from app import clock
 from app import schemas as s
 from app.enums import OpeningStatus, RoleCategory, SourceKind, WorkMode
 from app.models import Opening, Source
+from app.openings.saving import has_lapsed
 from app.openings.service import ADZUNA_ATTRIBUTION
 
 # --- Corrections ------------------------------------------------------------
@@ -47,7 +48,7 @@ def correct(db: Session, opening_id: UUID, body: s.CorrectOpening) -> None:
     if row is None or row.owner_user_id is not None:
         raise HTTPException(404, "This opening is not on the shared list")
     today = clock.today_ist()
-    had_lapsed = row.deadline is not None and row.deadline < today and not row.dates_expected
+    had_lapsed = has_lapsed(row, today)
 
     changed = False
     for name in sorted(body.model_fields_set):
@@ -66,7 +67,7 @@ def correct(db: Session, opening_id: UUID, body: s.CorrectOpening) -> None:
     _check(row)
 
     row.corrected_fields = sorted({*(row.corrected_fields or ()), *body.model_fields_set})
-    lapsed_now = row.deadline is not None and row.deadline < today and not row.dates_expected
+    lapsed_now = has_lapsed(row, today)
     if (
         had_lapsed
         and not lapsed_now
@@ -137,6 +138,23 @@ def _strings(value: Any, *, most: int, longest: int) -> list[str] | None:
     return tidy if fine else None
 
 
+def _check_more_pages(source: Source, config: dict[str, Any]) -> dict[str, Any]:
+    """Program pages move each year. Only the starting source's own site may be named."""
+    pages = config.get("more_pages")
+    if set(config) - {"more_pages"} or not isinstance(pages, list) or len(pages) > 5:
+        raise HTTPException(422, 'The settings for this source are up to 5 "more_pages"')
+
+    def site(url: str) -> str:
+        return (urlsplit(url).hostname or "").removeprefix("www.")
+
+    for page in pages:
+        if not isinstance(page, str) or not page.startswith("https://") or len(page) > 500:
+            raise HTTPException(422, "Enter full page addresses, starting with https://")
+        if site(page) != site(source.url):
+            raise HTTPException(422, f"Only pages on {site(source.url)} can be added here")
+    return {"more_pages": pages}
+
+
 def check_config(kind: SourceKind, config: dict[str, Any]) -> tuple[dict[str, Any], str]:
     """The tidy settings and the address they lead to.
 
@@ -146,7 +164,8 @@ def check_config(kind: SourceKind, config: dict[str, Any]) -> tuple[dict[str, An
     key = _CONFIG_KEYS.get(kind)
     if key is None:
         raise HTTPException(422, "This kind of source has no settings to change here")
-    if set(config) != {key}:
+    named = kind in (SourceKind.greenhouse, SourceKind.lever)
+    if key not in config or set(config) - {key, "organisation" if named else key}:
         raise HTTPException(422, f'The settings for this kind of source are just "{key}"')
     value = config[key]
 
@@ -158,9 +177,16 @@ def check_config(kind: SourceKind, config: dict[str, Any]) -> tuple[dict[str, An
                 "numbers, hyphens and underscores",
             )
         slug = value.strip()
+        tidy = {key: slug}
+        if "organisation" in config:
+            # The name to show, when the board's own is not it.
+            shown = _strings([config["organisation"]], most=1, longest=200)
+            if not shown:
+                raise HTTPException(422, "Enter the company's name in up to 200 characters")
+            tidy["organisation"] = shown[0]
         if kind == SourceKind.greenhouse:
-            return {key: slug}, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"
-        return {key: slug}, f"https://api.lever.co/v0/postings/{slug}"
+            return tidy, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"
+        return tidy, f"https://api.lever.co/v0/postings/{slug}"
 
     if kind == SourceKind.alert_email:
         domains = _strings(value, most=10, longest=253)
@@ -184,16 +210,22 @@ def _check_terms_date(checked_on: date | None) -> None:
         raise HTTPException(422, "The date the terms were checked cannot be in the future")
 
 
+def _board(kind: str, config: dict[str, Any]) -> tuple[str, str] | None:
+    if kind not in (SourceKind.greenhouse, SourceKind.lever):
+        return None
+    return str(kind), str(config.get(_CONFIG_KEYS[SourceKind(kind)], "")).casefold()
+
+
 def _check_not_taken(
-    db: Session, *, name: str, kind: str, url: str, except_id: UUID | None = None
+    db: Session, *, name: str, kind: str, config: dict[str, Any], except_id: UUID | None = None
 ) -> None:
+    board = _board(kind, config)
     for other in db.scalars(select(Source)):
         if other.id == except_id:
             continue
         if other.name.casefold() == name.casefold():
             raise HTTPException(409, "A source with this name already exists")
-        same_board = kind in (SourceKind.greenhouse, SourceKind.lever) and other.kind == kind
-        if same_board and other.url.casefold() == url.casefold():
+        if board and board == _board(other.kind, other.config):
             raise HTTPException(409, f"This job board is already on the list as {other.name}")
 
 
@@ -214,7 +246,7 @@ def add(db: Session, body: s.AddSource) -> Source:
         )
     config, url = check_config(body.kind, body.config)
     _check_terms_date(body.terms_checked_on)
-    _check_not_taken(db, name=body.name, kind=body.kind, url=url)
+    _check_not_taken(db, name=body.name, kind=body.kind, config=config)
     source = Source(
         name=body.name,
         kind=body.kind.value,
@@ -238,13 +270,16 @@ def update(db: Session, source_id: UUID, body: s.UpdateSource) -> Source:
         raise HTTPException(404, "This source does not exist")
     sent = body.model_fields_set
     if body.config is not None:
-        source.config, source.url = check_config(SourceKind(source.kind), body.config)
+        if "more_pages" in (source.config or {}):
+            source.config = _check_more_pages(source, body.config)
+        else:
+            source.config, source.url = check_config(SourceKind(source.kind), body.config)
     if body.name is not None:
         source.name = body.name
     if body.name is not None or body.config is not None:
         with db.no_autoflush:
             _check_not_taken(
-                db, name=source.name, kind=source.kind, url=source.url, except_id=source.id
+                db, name=source.name, kind=source.kind, config=source.config, except_id=source.id
             )
     if "terms_checked_on" in sent:
         _check_terms_date(body.terms_checked_on)
@@ -255,7 +290,9 @@ def update(db: Session, source_id: UUID, body: s.UpdateSource) -> Source:
         source.enabled = body.enabled
         if body.enabled:
             source.paused_reason = None
-    if source.enabled and source.terms_checked_on is None:
+    # Alert sources start on without a date, because no site is read for them.
+    asked = body.enabled or "terms_checked_on" in sent
+    if asked and source.enabled and source.terms_checked_on is None:
         raise HTTPException(
             422,
             "Check the site's terms and fill in the date you did, before turning this source on"

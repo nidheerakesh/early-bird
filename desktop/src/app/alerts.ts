@@ -56,12 +56,15 @@ export function toNotifications(due: Due[]): { title: string; body: string }[] {
   if (due.length < GROUP_FROM) {
     return due.map(({ application, days }) => ({
       title: `Closes ${when(days)}: ${application.role}`,
-      body: `${application.organisation}, ${formatDay(application.deadline as string)}. You saved this and haven't applied yet.`,
+      // Some hackathons name no organiser.
+      body: `${[application.organisation, formatDay(application.deadline as string)].filter(Boolean).join(", ")}. You saved this and haven't applied yet.`,
     }));
   }
   const named = due
     .slice(0, NAMED_IN_GROUP)
-    .map(({ application, days }) => `${application.organisation} (${when(days)})`);
+    .map(
+      ({ application, days }) => `${application.organisation || application.role} (${when(days)})`,
+    );
   const rest = due.length - named.length;
   return [
     {

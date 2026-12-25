@@ -16,7 +16,9 @@ import { EMAIL, PROFILE, RESUMES } from "../test/people";
 import { FORMS, reactForm } from "../test/page";
 
 export const SERVER = "https://openings.example";
-export const PASSWORD = "correct horse battery";
+// Made fresh for each run, so nothing here looks like a real password.
+export const PASSWORD = crypto.randomUUID();
+export const TOKEN = crypto.randomUUID();
 export const RESUME_TEXT = "%PDF-1.4 made up";
 const PORT = Number(process.env["E2E_PORT"] ?? 8190);
 
@@ -98,10 +100,10 @@ export async function startWorld(real?: string): Promise<World> {
         }
         if (path === "/api/auth/signin") {
           return (JSON.parse(body) as { password: string }).password === PASSWORD
-            ? json({ token: "e2e-token", expires_at: "2099-01-01T00:00:00Z", user: { email: EMAIL } })
+            ? json({ token: TOKEN, expires_at: "2099-01-01T00:00:00Z", user: { email: EMAIL } })
             : json({ detail: "Wrong email or password" }, 401);
         }
-        if (authorization !== "Bearer e2e-token") return json({ detail: "Sign in to continue" }, 401);
+        if (authorization !== `Bearer ${TOKEN}`) return json({ detail: "Sign in to continue" }, 401);
         if (path === "/api/auth/signout") return void response.writeHead(204).end();
         if (path === "/api/profile") return json(PROFILE);
         if (path === "/api/resumes") return json(RESUMES);

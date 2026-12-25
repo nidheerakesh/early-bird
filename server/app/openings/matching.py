@@ -221,7 +221,8 @@ def compare(new: Listing, old: Listing, *, same_source: bool) -> Match:
     same_link = a.link == b.link
     apart = bool(new.places and old.places and not new.places & old.places)
 
-    if a.when and b.when and a.when != b.when:
+    # One source lists each round of a yearly program, or each date of an event, on its own.
+    if a.when != b.when and (same_source or (a.when and b.when)):
         return Match.different
     if a.family == "event":
         if names and a.when and b.when:

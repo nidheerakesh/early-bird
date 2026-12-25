@@ -12,11 +12,11 @@ Status: ○ not started, ✱ in progress, ✓ merged
 | 3 | Daily scan | `feature/scanner` | ✓ |
 | 4 | Application tracking | `feature/tracking` | ✓ |
 | 5 | Morning email and alert mailbox | `feature/email` | ✓ |
-| 6 | Desktop app: sign-in, offline copy, packaging | `feature/desktop-shell` | ✱ |
+| 6 | Desktop app: sign-in, offline copy, packaging | `feature/desktop-shell` | ✓ |
 | 7 | Desktop screens: openings and applications | `feature/desktop-lists` | ✓ |
 | 8 | Desktop screens: profile, settings and admin | `feature/desktop-account` | ✓ |
-| 9 | Chrome extension for easy apply | `feature/extension` | ✱ |
-| 10 | Server setup, backups, automated checks and guides | `feature/deploy` | ✱ |
+| 9 | Chrome extension for easy apply | `feature/extension` | ✓ |
+| 10 | Server setup, backups, automated checks and guides | `feature/deploy` | ✓ |
 | 11 | Everything working together | `main` | ○ |
 
 ## 1. Accounts, profile and resumes
@@ -72,11 +72,11 @@ Status: ○ not started, ✱ in progress, ✓ merged
 
 **May touch:** `desktop/src-tauri/**`, `desktop/src/app/**`, `desktop/src/lib/bridge/tauri.ts`
 
-- [ ] Server address on first launch, HTTPS only
-- [ ] Sign-up, sign-in, email code and password reset screens
-- [ ] Sign-in token in the system keyring, offline copy in SQLite
-- [ ] Navigation, offline banner, deadline alerts 3 days and 1 day before
-- [ ] .deb and AppImage
+- [x] Server address on first launch, HTTPS only
+- [x] Sign-up, sign-in, email code and password reset screens
+- [x] Sign-in token in the system keyring, offline copy in SQLite
+- [x] Navigation, offline banner, deadline alerts 3 days and 1 day before
+- [x] .deb and AppImage
 
 ## 7. Desktop screens: openings and applications
 
@@ -100,20 +100,20 @@ Status: ○ not started, ✱ in progress, ✓ merged
 
 **May touch:** `extension/**`
 
-- [ ] Signs in to the user's own server
-- [ ] Fills Greenhouse, Lever and Google Forms, highlights what is missing or uncertain
-- [ ] Attaches the chosen resume, or asks the user to
-- [ ] Never submits, records the application only after the user confirms
-- [ ] Off on linkedin.com, tested on made-up local forms
+- [x] Signs in to the user's own server
+- [x] Fills Greenhouse, Lever and Google Forms, highlights what is missing or uncertain
+- [x] Attaches the chosen resume, or asks the user to
+- [x] Never submits, records the application only after the user confirms
+- [x] Off on linkedin.com, tested on made-up local forms
 
 ## 10. Server setup, backups, automated checks and guides
 
 **May touch:** `deploy/**`, `.github/**`, `README.md`, `docs/**` except `building.md`
 
-- [ ] Docker Compose for a 1 GB server, with HTTPS
-- [ ] Nightly encrypted backup kept elsewhere, and a tested restore
-- [ ] Checks on every push that need no secrets
-- [ ] Guides: server on Azure, installing the app, adding sources, releases
+- [x] Docker Compose for a 1 GB server, with HTTPS
+- [x] Nightly encrypted backup kept elsewhere, and a tested restore
+- [x] Checks on every push that need no secrets
+- [x] Guides: server on Azure, installing the app, adding sources, releases
 
 ## 11. Everything working together
 

@@ -74,8 +74,8 @@ def test_a_missing_row_is_made(person):
         ({"semester": 0}, 422),
         ({"interests": ["cooking"]}, 422),
         ({"unknown": 1}, 422),
-        ({"skills": ["a\x00b"]}, 400),
-        ({"answers": [{"question": "Q", "answer": "a\x00"}]}, 400),
+        ({"skills": ["a\x00b"]}, 422),
+        ({"answers": [{"question": "Q", "answer": "a\x00"}]}, 422),
     ],
 )
 def test_values_that_cannot_be_right_are_refused(person, change, status):

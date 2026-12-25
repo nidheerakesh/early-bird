@@ -85,6 +85,11 @@ test("a few alerts come one by one, many come as one", () => {
   ]);
 });
 
+test("an event without an organiser reads well", () => {
+  const { due } = dueAlerts([application({ organisation: "" })], [], "2027-01-09");
+  expect(toNotifications(due)[0]?.body).toMatch(/^10 Jan 2027\. /);
+});
+
 test("what was shown is remembered, also after a restart", async () => {
   await showDueAlerts([application()], "2027-01-09");
   await showDueAlerts([application()], "2027-01-09");

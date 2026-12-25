@@ -23,7 +23,11 @@ from app.config import get_settings
 @lru_cache
 def get_engine() -> Engine:
     return create_engine(
-        get_settings().database_url, pool_size=5, max_overflow=5, pool_pre_ping=True
+        get_settings().database_url,
+        pool_size=5,
+        max_overflow=5,
+        pool_pre_ping=True,
+        hide_parameters=True,  # Errors would otherwise quote what people typed
     )
 
 

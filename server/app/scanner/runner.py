@@ -15,7 +15,7 @@ from app.db import get_engine, system_session
 from app.enums import ScanTrigger, SourceKind, SourceOutcome
 from app.models import ScanResult, ScanRun, Source
 from app.openings.drafts import SaveResult
-from app.openings.saving import save_openings
+from app.openings.saving import SuspiciouslyEmpty, close_forgotten, save_openings
 from app.scanner.client import PoliteClient, SourceClient
 from app.scanner.errors import NotAllowed, NotDue, ReadFailed
 from app.scanner.readers import READERS
@@ -91,6 +91,7 @@ def run_scan(trigger: ScanTrigger) -> UUID:
                     # Recording the result failed. The next source still gets its turn.
                     log.error("A source's result was lost: %s", type(error).__name__)
         with system_session() as session:
+            close_forgotten(session, None, clock.now())
             session.get(ScanRun, run_id).finished_at = clock.now()
             session.commit()
         return run_id
@@ -137,7 +138,7 @@ def _scan_source(run_id: UUID, source_id: UUID, client: PoliteClient) -> None:
         _record(run_id, source_id, SourceOutcome.skipped, str(reason), web)
     except NotAllowed as reason:
         _record(run_id, source_id, SourceOutcome.blocked, str(reason), web)
-    except ReadFailed as reason:
+    except (ReadFailed, SuspiciouslyEmpty) as reason:
         _record(run_id, source_id, SourceOutcome.failed, str(reason), web)
     except Exception as error:
         # The type only: a message can hold page text, an address or a key.

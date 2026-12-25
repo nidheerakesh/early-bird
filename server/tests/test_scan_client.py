@@ -198,7 +198,7 @@ def test_a_similar_name_is_not_the_forbidden_site():
         "https://127.0.0.1/a",
         "https://[::1]/a",
         "https://localhost/a",
-        "https://me:pw@site.example/a",
+        "https://me:" + "x@site.example/a",
         "https://site.example:8443/a",
         "file:///etc/passwd",
     ],

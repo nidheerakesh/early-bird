@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import struct
+import threading
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -35,6 +36,11 @@ _WRONG_TYPE = "Upload a PDF, DOC or DOCX file"
 _OLE_START = bytes.fromhex("d0cf11e0a1b11ae1")
 _MAX_ZIP_DIRECTORY = 256 * 1024
 _MAX_UNPACKED = 100 * 1024 * 1024
+
+
+# A file takes several times its size in memory while it is checked, encrypted or decrypted, and
+# the server has little. Nothing inside may use the database, or the two could wait on each other.
+_two_at_a_time = threading.BoundedSemaphore(2)
 
 
 class MissingFile(Exception):
@@ -148,7 +154,8 @@ def _write_file(data: bytes) -> str:
 def read_file(resume: Resume) -> bytes:
     """The decrypted file. Raises MissingFile."""
     try:
-        return _cipher().decrypt(_path(resume.storage_name).read_bytes())
+        with _two_at_a_time:
+            return _cipher().decrypt(_path(resume.storage_name).read_bytes())
     except (OSError, InvalidToken) as error:
         log.error("A stored resume could not be read: %s", type(error).__name__)
         raise MissingFile from None
@@ -186,10 +193,13 @@ def get(db: Session, resume_id: UUID) -> Resume:
 
 
 def add(db: Session, user_id: UUID, file: BinaryIO, filename: str, label: str) -> Resume:
-    data = read_bounded(file)
     filename = safe_filename(filename)
-    content_type = check_type(filename, data)
-    storage_name = _write_file(data)
+    with _two_at_a_time:
+        data = read_bounded(file)
+        content_type = check_type(filename, data)
+        storage_name = _write_file(data)
+        size, sha256 = len(data), hashlib.sha256(data).hexdigest()
+        del data
     try:
         # The lock makes uploads take turns, for the limit and for the single default.
         if lock_user(db, user_id) is None:
@@ -204,8 +214,8 @@ def add(db: Session, user_id: UUID, file: BinaryIO, filename: str, label: str) -
             label=label.strip() or Path(filename).stem,
             filename=filename,
             content_type=content_type,
-            size=len(data),
-            sha256=hashlib.sha256(data).hexdigest(),
+            size=size,
+            sha256=sha256,
             storage_name=storage_name,
             is_default=count == 0,
         )

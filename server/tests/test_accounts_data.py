@@ -7,6 +7,7 @@ import zipfile
 from datetime import timedelta
 
 import pytest
+from conftest import PASSWORD
 from sqlalchemy import Column, ForeignKey, MetaData, Table, Uuid, select, text
 
 from app import clock
@@ -28,7 +29,6 @@ from app.models import (
     User,
 )
 
-PASSWORD = "correct horse battery"
 SHARED = {"sources", "opening_sources", "scan_runs", "scan_results", "job_state"}
 PDF = b"%PDF-1.7\nmade up"
 

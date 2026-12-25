@@ -110,7 +110,7 @@ function Correction({ opening }: { opening: Opening }) {
       </Link>
       <div>
         <Section
-          title={`Correct ${opening.role} at ${opening.organisation}`}
+          title={`Correct ${[opening.role, opening.organisation].filter(Boolean).join(" at ")}`}
           intro={
             <p>
               Only the fields you change are saved. They stay as you set them, and later scans do

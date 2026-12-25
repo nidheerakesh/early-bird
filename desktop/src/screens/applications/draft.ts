@@ -56,10 +56,11 @@ export function edit(draft: Draft, part: Partial<Draft>): Draft {
   return next;
 }
 
-export function check(draft: Draft): Record<string, string> {
+/** `stored` is what is being edited. An event that came without an organiser may stay that way. */
+export function check(draft: Draft, stored?: Draft): Record<string, string> {
   const problems: Record<string, string> = {};
   const event = draft.kind === "event";
-  if (!draft.organisation.trim())
+  if (!draft.organisation.trim() && stored?.organisation !== "")
     problems.organisation = event ? "Enter the organiser" : "Enter the organisation";
   if (!draft.role.trim()) problems.role = event ? "Enter the event's name" : "Enter the role";
   if (draft.link.trim() && !/^https?:\/\/\S+$/i.test(draft.link.trim()))

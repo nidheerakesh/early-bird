@@ -128,7 +128,7 @@ function Editor({
   }
 
   function submit() {
-    const found = check(draft);
+    const found = check(draft, stored);
     setProblems(found);
     if (Object.keys(found).length) return;
     if (body.status && note.trim()) body.status_note = note.trim();
@@ -203,8 +203,10 @@ function Editor({
         onClose={() => setDialog(null)}
       >
         <p>
-          {application.role} at {application.organisation}, its notes and its history are deleted
-          for good. This can’t be undone.
+          {application.organisation
+            ? `${application.role} at ${application.organisation}`
+            : application.role}
+          , its notes and its history are deleted for good. This can’t be undone.
         </p>
         {removeError && (
           <div className="mt-4">

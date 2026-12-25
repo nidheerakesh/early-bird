@@ -38,9 +38,9 @@ Run the server. The first command makes the tables and the `app_rw` role, the se
 ```sh
 export MIGRATION_DATABASE_URL=postgresql+psycopg://postgres@localhost:5433/postgres
 .venv/bin/alembic upgrade head
-docker exec openings-dev psql -U postgres -c "CREATE ROLE dev LOGIN PASSWORD 'dev' IN ROLE app_rw"
+docker exec openings-dev psql -U postgres -c "CREATE ROLE dev LOGIN IN ROLE app_rw"
 
-export DATABASE_URL=postgresql+psycopg://dev:dev@localhost:5433/postgres
+export DATABASE_URL=postgresql+psycopg://dev@localhost:5433/postgres
 export ENVIRONMENT=development ALLOWED_EMAIL_DOMAIN=college.example
 export RESUME_KEY=$(.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
 .venv/bin/python -m app.cli create-admin you@college.example

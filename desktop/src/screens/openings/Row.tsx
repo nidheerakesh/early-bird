@@ -40,7 +40,7 @@ export function Row({
               {opening.role}
             </Link>
           </h2>
-          <p className="break-words">{opening.organisation}</p>
+          {opening.organisation && <p className="break-words">{opening.organisation}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {facts.length > 0 && (
@@ -72,7 +72,7 @@ export function Row({
           editable && (
             <Button
               busy={track.isPending}
-              aria-label={`Save ${opening.role}, ${opening.organisation}`}
+              aria-label={`Save ${[opening.role, opening.organisation].filter(Boolean).join(", ")}`}
               onClick={() =>
                 track.mutate(
                   { opening_id: opening.id, status: "saved" },

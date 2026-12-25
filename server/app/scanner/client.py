@@ -38,6 +38,9 @@ MAX_REQUESTS_PER_SOURCE = 80
 # A site asking for more than this between requests does not want a daily reader.
 MAX_CRAWL_DELAY = 120
 RETRY_AFTER_SECONDS = 5
+# One layer at most: a few KB compressed twice can unpack to more than the server's memory,
+# before the size limit below sees any of it.
+_ENCODINGS = {"identity", "gzip", "deflate"}
 _REDIRECTS = {301, 302, 303, 307, 308}
 
 
@@ -120,7 +123,7 @@ class PoliteClient:
         self._last_request: dict[str, float] = {}
         self._http = httpx.Client(
             transport=transport,
-            headers={"User-Agent": user_agent},
+            headers={"User-Agent": user_agent, "Accept-Encoding": "gzip"},
             timeout=httpx.Timeout(20, connect=10),
             follow_redirects=False,
             limits=httpx.Limits(max_connections=2, max_keepalive_connections=1),
@@ -216,6 +219,8 @@ class PoliteClient:
         started = self._monotonic()
         body = bytearray()
         with self._http.stream("GET", url, **options) as response:
+            if response.headers.get("content-encoding", "identity").lower() not in _ENCODINGS:
+                raise ReadFailed(f"{host_of(url)} sent an answer that could not be read")
             for chunk in response.iter_bytes(64 * 1024):
                 body += chunk
                 if len(body) > max_bytes:

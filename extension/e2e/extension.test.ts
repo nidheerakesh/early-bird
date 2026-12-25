@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { EMAIL, RESUMES } from "../test/people";
-import { PASSWORD, Popup, RESUME_TEXT, startWorld, type World } from "./harness";
+import { PASSWORD, Popup, RESUME_TEXT, startWorld, TOKEN, type World } from "./harness";
 
 const GREENHOUSE = "https://job-boards.greenhouse.io/ternlabs/jobs/4000001";
 const LEVER = "https://jobs.lever.co/osprey/0a0a0a0a-0000-4000-8000-000000000001/apply";
@@ -195,7 +195,7 @@ it("keeps the token away from scripts in pages", async () => {
     return frame.result;
   })()`);
   expect(read).toContain("refused");
-  expect(await popup.run("chrome.storage.local.get('token').then(({ token }) => token)")).toBe("e2e-token");
+  expect(await popup.run("chrome.storage.local.get('token').then(({ token }) => token)")).toBe(TOKEN);
 });
 
 it("cannot reach a page without a click on its button", async () => {
@@ -222,7 +222,7 @@ it("signs out", async () => {
   const popup = await open(LEVER);
   await popup.click("#sign-out");
   await popup.until("!!document.querySelector('#password')");
-  expect(world.seen.at(-1)).toMatchObject({ path: "/api/auth/signout", authorization: "Bearer e2e-token" });
+  expect(world.seen.at(-1)).toMatchObject({ path: "/api/auth/signout", authorization: `Bearer ${TOKEN}` });
   expect(await popup.run("chrome.storage.local.get(null).then((all) => Object.keys(all).sort().join())")).toBe("emailHint,server");
   expect(world.seen.every(({ path }) => path.startsWith("/api/"))).toBe(true);
 });

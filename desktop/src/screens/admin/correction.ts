@@ -104,7 +104,7 @@ export function toCorrection(
   }
 
   for (const name of ["organisation", "role"] as const) {
-    if (!typed(name)) errors[name] = "This cannot be empty";
+    if (!typed(name) && changed(name)) errors[name] = "This cannot be empty";
   }
   if (changed("official_url") && !isLink(typed("official_url"))) {
     errors.official_url = "Enter a full web address, starting with https://";

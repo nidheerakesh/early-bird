@@ -33,6 +33,8 @@ BELIEVE_EMPTY_AFTER = timedelta(days=7)
 SEARCH_STILL_LISTS = timedelta(days=7)
 # An opening closed this recently may still be the one another source lists.
 RECENTLY_CLOSED = timedelta(days=30)
+# An opening without a deadline that nobody has shown for this long is taken as closed.
+FORGOTTEN_AFTER = timedelta(days=30)
 
 _TITLE_RULES_APPLY = (OpeningType.job, OpeningType.internship)
 # These repeat what other sites publish, so a company's or organiser's own feed outranks them.
@@ -63,22 +65,62 @@ class SuspiciouslyEmpty(Exception):
 
 
 def lapsed(today: date):
-    """SQL: the deadline has passed. Last year's dates and an admin's own status do not count."""
+    """SQL: the deadline or the event itself has passed.
+
+    Last year's dates and an admin's own status do not count.
+    """
+    ends = func.coalesce(Opening.event_end, Opening.event_start)
     return and_(
-        Opening.deadline.is_not(None),
-        Opening.deadline < today,
+        func.coalesce(or_(Opening.deadline < today, ends < today), false()),
         not_(Opening.dates_expected),
         not_(literal("status") == any_(Opening.corrected_fields)),
     )
 
 
 def has_lapsed(row: Opening, today: date) -> bool:
+    ends = row.event_end or row.event_start
     return (
-        row.deadline is not None
-        and row.deadline < today
+        ((row.deadline is not None and row.deadline < today) or (ends is not None and ends < today))
         and not row.dates_expected
         and "status" not in (row.corrected_fields or ())
     )
+
+
+def close_forgotten(session: Session, owner_user_id: UUID | None, now: datetime) -> int:
+    """Close openings without a deadline that no source has shown for 30 days.
+
+    Searches and alert emails never say that a job is gone, so this is the only way theirs
+    close. A source that has failed since proves nothing, so it keeps its openings. The session
+    is as for ``save_openings``. The caller commits.
+    """
+    may_still_list = (
+        select(OpeningSource.id)
+        .join(Source, Source.id == OpeningSource.source_id)
+        .where(
+            OpeningSource.opening_id == Opening.id,
+            OpeningSource.gone_at.is_(None),
+            Source.enabled,
+            or_(
+                Source.last_success_at.is_(None),
+                Source.last_success_at <= OpeningSource.last_seen_at,
+            ),
+        )
+    )
+    rows = session.scalars(
+        select(Opening).where(
+            Opening.owner_user_id.is_(None)
+            if owner_user_id is None
+            else Opening.owner_user_id == owner_user_id,
+            Opening.status == OpeningStatus.open,
+            Opening.deadline.is_(None),
+            Opening.last_seen_at < now - FORGOTTEN_AFTER,
+            not_(literal("status") == any_(Opening.corrected_fields)),
+            ~may_still_list.exists(),
+        )
+    ).all()
+    for row in rows:
+        row.status, row.changed_at = OpeningStatus.closed.value, now
+    return len(rows)
 
 
 @dataclass(slots=True)
@@ -111,7 +153,8 @@ def _prepare(draft: OpeningDraft) -> _Incoming | None:
     """Tidy one draft. None when it does not belong in the list."""
     organisation, role = _line(draft.organisation), _line(draft.role)
     links = [u for u in (draft.official_url, draft.source_url) if matching.is_web_link(u or "")]
-    if not (organisation and role and links):
+    # Contest alerts often leave the organiser out.
+    if not (role and links and (organisation or draft.type in EVENT_TYPES)):
         return None
     official_url = matching.clean_link(links[0])
     source_url = matching.clean_link(links[-1])
@@ -307,6 +350,9 @@ class _Book:
             key = matching.distinct_key(identity, self.source.id, external_id)
         if row.dedupe_key and self.keys.get(row.dedupe_key) is row:
             del self.keys[row.dedupe_key]
+            # Rows are written one by one, and the next may take this key before this row is.
+            row.dedupe_key = f"moving|{row.id}"
+            self.session.flush()
         row.dedupe_key = key
 
     def rank(self, link: OpeningSource) -> tuple:

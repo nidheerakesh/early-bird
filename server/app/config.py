@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     # Only migrations use the owner role.
     migration_database_url: str = ""
 
-    allowed_email_domain: str = "iiitkottayam.ac.in"
+    allowed_email_domain: str = "college.example"
     session_days: int = 30
     code_minutes: int = 20
 

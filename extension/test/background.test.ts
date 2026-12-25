@@ -3,6 +3,10 @@ import type { Reply } from "../src/shared/types";
 import { type FakeChrome, fakeChrome } from "./fake-chrome";
 import { EMAIL, PROFILE, RESUMES } from "./people";
 
+// Made fresh for each run, so nothing here looks like a real password.
+const PASSWORD = crypto.randomUUID();
+const TOKEN = crypto.randomUUID();
+
 const SERVER = "https://openings.example";
 const POPUP = { id: "extension-id", url: "chrome-extension://extension-id/popup.html" };
 const HEALTH = { name: "x", version: "1", allowed_email_domain: "college.example", alerts_available: false };
@@ -49,9 +53,9 @@ function ask(name: string, input: object, sender: object = POPUP): Promise<Reply
 async function signIn(): Promise<void> {
   chromeNow.allowed.add(`${SERVER}/*`);
   respond = (path) =>
-    Response.json(path === "/api/health" ? HEALTH : { token: "secret-token", user: { email: EMAIL } });
+    Response.json(path === "/api/health" ? HEALTH : { token: TOKEN, user: { email: EMAIL } });
   expect(await ask("setServer", { address: SERVER })).toMatchObject({ ok: true });
-  expect(await ask("signIn", { email: EMAIL, password: "correct horse" })).toMatchObject({ ok: true });
+  expect(await ask("signIn", { email: EMAIL, password: PASSWORD })).toMatchObject({ ok: true });
   requests = [];
 }
 
@@ -96,14 +100,14 @@ describe("the server", () => {
     chromeNow.allowed.add(`${SERVER}/*`);
     respond = () => Response.json(HEALTH);
     await ask("setServer", { address: SERVER });
-    respond = () => Response.json({ token: "secret-token", user: { email: EMAIL } });
-    await ask("signIn", { email: ` ${EMAIL} `, password: "correct horse" });
+    respond = () => Response.json({ token: TOKEN, user: { email: EMAIL } });
+    await ask("signIn", { email: ` ${EMAIL} `, password: PASSWORD });
     const { url, init } = requests.at(-1)!;
     expect(url).toBe(`${SERVER}/api/auth/signin`);
     expect(init).toMatchObject({ redirect: "error", credentials: "omit", method: "POST" });
     expect(JSON.parse(init.body as string)).toEqual({
       email: EMAIL,
-      password: "correct horse",
+      password: PASSWORD,
       client: "extension",
       label: "Chrome on Linux",
     });
@@ -114,7 +118,7 @@ describe("the server", () => {
     respond = () => Response.json(RESUMES);
     await ask("resumes", {});
     expect(requests.every(({ url }) => url.startsWith(`${SERVER}/api/`))).toBe(true);
-    expect(bearer(requests[0]!.init)).toBe("Bearer secret-token");
+    expect(bearer(requests[0]!.init)).toBe(`Bearer ${TOKEN}`);
 
     await ask("forgetServer", {});
     expect(chromeNow.storage.local.data).toEqual({});
@@ -143,7 +147,7 @@ describe("the token", () => {
 
   it("is never given to the popup", async () => {
     await signIn();
-    expect(JSON.stringify(await ask("state", { tabId: 1 }))).not.toContain("secret-token");
+    expect(JSON.stringify(await ask("state", { tabId: 1 }))).not.toContain(TOKEN);
   });
 
   it("is dropped when the server says the sign-in has ended", async () => {

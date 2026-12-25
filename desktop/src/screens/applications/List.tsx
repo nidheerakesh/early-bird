@@ -215,14 +215,14 @@ function Row({ application, editable }: { application: Application; editable: bo
             {role}
           </Link>
         </h2>
-        <p className="break-words">{organisation}</p>
+        {organisation && <p className="break-words">{organisation}</p>}
         {kind === "event" && <p className="text-muted">Hackathon or competition</p>}
       </div>
       <When application={application} />
       <div className="relative z-10 col-start-2 @2xl:col-start-3 @2xl:row-start-1">
         {editable ? (
           <select
-            aria-label={`Status of ${role}, ${organisation}`}
+            aria-label={`Status of ${[role, organisation].filter(Boolean).join(", ")}`}
             aria-busy={update.isPending || undefined}
             value={(update.isPending && update.variables.status) || status}
             onChange={(event) => move(event.target.value as ApplicationStatus)}

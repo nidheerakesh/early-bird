@@ -54,7 +54,7 @@ function Contents({ opening, online }: { opening: Opening; online: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="-mt-4 flex flex-col gap-3">
-        <p className="text-base">{opening.organisation}</p>
+        {opening.organisation && <p className="text-base">{opening.organisation}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Labels opening={opening} />
         </div>

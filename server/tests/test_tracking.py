@@ -220,10 +220,10 @@ def test_an_edit_that_changes_nothing_leaves_no_trace(person):
     assert edit(person, made, notes="Hello", status="saved") == made
 
 
-def test_text_a_database_cannot_store_is_cleaned(person):
-    made = add(person, organisation="Ac\x00me\nLabs", notes="a\x00b\nc")
-    assert (made["organisation"], made["notes"]) == ("Acme Labs", "ab\nc")
-    assert add(person, expect=422, organisation="\x00")["detail"] == "Enter the organisation."
+def test_text_a_database_cannot_store_is_refused(person):
+    add(person, expect=422, organisation="Ac\x00me Labs")
+    made = add(person, organisation="Acme\nLabs", notes="b\nc")
+    assert (made["organisation"], made["notes"]) == ("Acme Labs", "b\nc")
 
 
 def test_most_recently_updated_first(person):

@@ -29,13 +29,13 @@ def list_openings(
     status: Annotated[list[enums.OpeningStatus] | None, Query()] = None,
     role_category: Annotated[list[enums.RoleCategory] | None, Query()] = None,
     work_mode: Annotated[list[enums.WorkMode] | None, Query()] = None,
-    location: Annotated[str | None, Query(max_length=100)] = None,
-    q: Annotated[str | None, Query(max_length=100, description="Organisation or role")] = None,
+    location: Annotated[s.Search | None, Query()] = None,
+    q: Annotated[s.Search | None, Query(description="Organisation or role")] = None,
     deadline_before: date | None = None,
     show_all: Annotated[bool, Query(description="Include ones the user cannot apply to")] = False,
     sort: Literal["deadline", "newest"] = "deadline",
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> s.OpeningPage:
     """Without ``status``, closed openings are left out."""
     # deadline_before includes that day and leaves out openings without a deadline.

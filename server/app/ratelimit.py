@@ -9,6 +9,7 @@ from fastapi import HTTPException, Request
 from app.config import get_settings
 
 _hits: dict[str, deque[float]] = defaultdict(deque)
+_forget_at: dict[str, float] = {}
 _lock = threading.Lock()
 
 
@@ -34,9 +35,11 @@ def check(key: str, limit: int, seconds: int) -> None:
                 429, "Too many tries. Wait a little and try again.", {"Retry-After": str(wait)}
             )
         hits.append(current)
+        _forget_at[key] = current + seconds
         if len(_hits) > 10_000:
-            for stale in [k for k, v in _hits.items() if not v or v[-1] <= current - 3600]:
+            for stale in [k for k in _hits if _forget_at.get(k, 0) <= current]:
                 del _hits[stale]
+                _forget_at.pop(stale, None)
 
 
 def limit(name: str, limit: int, seconds: int):
@@ -52,3 +55,4 @@ def reset() -> None:
     """For tests."""
     with _lock:
         _hits.clear()
+        _forget_at.clear()

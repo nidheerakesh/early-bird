@@ -3,8 +3,10 @@
 import re
 import threading
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
+from conftest import PASSWORD
 from sqlalchemy import select, update
 
 from app import clock, mailer, ratelimit
@@ -15,7 +17,7 @@ from app.models import EmailCode, Profile, User
 
 EMAIL = "dev@college.example"
 MINE = "a long password of mine"
-THEIRS = "a stranger chose this one"
+THEIRS = uuid4().hex
 
 
 def sign_up(client, email=EMAIL, password=MINE, **changes):
@@ -168,7 +170,7 @@ def test_existing_user_is_told_by_email_and_keeps_their_password(client, person)
     assert "already" in mailer.outbox[-1]["Subject"]
     assert not re.search(r"^\d{6}$", mailer.outbox[-1].get_content(), re.M)
     assert sign_in(client, THEIRS, person.user.email).status_code == 401
-    assert sign_in(client, "correct horse battery", person.user.email).status_code == 200
+    assert sign_in(client, PASSWORD, person.user.email).status_code == 200
 
 
 @pytest.mark.parametrize("order", [(THEIRS, MINE), (MINE, THEIRS), (THEIRS, MINE, THEIRS)])
