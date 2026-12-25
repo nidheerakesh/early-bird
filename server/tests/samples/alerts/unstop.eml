@@ -1,0 +1,20 @@
+Delivered-To: tracker.alerts+TOKEN@mail.example
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@unstop.com header.s=s1 header.b=abc123;
+       spf=pass (google.com: domain of asha+caf_=x@college.example designates 192.0.2.10 as permitted sender) smtp.mailfrom="asha+caf_=x@college.example";
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=unstop.com
+X-Forwarded-To: tracker.alerts+TOKEN@mail.example
+X-Forwarded-For: asha@college.example tracker.alerts+TOKEN@mail.example
+Delivered-To: asha@college.example
+From: Unstop <noreply@mail.unstop.com>
+To: Asha Example <asha@college.example>
+Subject: Fresh opportunities
+Message-ID: <sample-unstop@unstop.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+
+<html><body><p>Hey Asha!</p>
+<div><a href="https://unstop.com/hackathons/example-hack-example-college-900001?utm_source=mail"><div>Example Hack</div><div>Example College of Engineering</div><div>Online</div></a></div>
+<div><a href="https://unstop.com/internships/data-science-internship-sample-data-900002">Data Science Internship</a><div>Sample Data</div><div>Kolkata, West Bengal</div><div>5 days left</div></div>
+<div><a href="https://unstop.com/competitions/example-quiz-900003">Example Case Challenge</a><div>Example Club</div></div>
+<div><a href="https://unstop.com/blog/how-to-prepare-900004">How to prepare</a></div></body></html>

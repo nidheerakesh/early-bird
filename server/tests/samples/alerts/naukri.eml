@@ -1,0 +1,22 @@
+Delivered-To: tracker.alerts+TOKEN@mail.example
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@naukri.com header.s=s1 header.b=abc123;
+       spf=pass (google.com: domain of asha+caf_=x@college.example designates 192.0.2.10 as permitted sender) smtp.mailfrom="asha+caf_=x@college.example";
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=naukri.com
+X-Forwarded-To: tracker.alerts+TOKEN@mail.example
+X-Forwarded-For: asha@college.example tracker.alerts+TOKEN@mail.example
+Delivered-To: asha@college.example
+From: Naukri <alerts@naukri.com>
+To: Asha Example <asha@college.example>
+Subject: New jobs for you
+Message-ID: <sample-naukri@naukri.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+
+<html><body><p>Dear Asha,</p><p>3 new jobs matching your alert</p>
+<div><a href="https://track.mail.example/click?id=9&amp;url=https%3A%2F%2Fwww.naukri.com%2Fjob-listings-data-analyst-sample-labs-pune-0-to-1-years-250000000001%3Fsrc%3Dalert">Data Analyst</a>
+<div>Sample Labs 4.1 (123 Reviews)</div><div>0-1 Yrs</div><div>3-5 Lacs PA</div><div>Pune</div><a href="https://www.naukri.com/job-listings-data-analyst-sample-labs-pune-0-to-1-years-250000000001">Apply</a></div>
+<div><a href="https://www.naukri.com/job-listings-python-developer-example-soft-kochi-0-to-2-years-250000000002?src=alert">Python Developer</a>
+<div>Example Soft</div><div>Not disclosed</div><div>Kochi, Kerala</div></div>
+<div><a href="https://www.naukri.com/job-listings-tester-250000000003">Tester</a></div>
+<p><a href="https://www.naukri.com/manage-alerts">Manage alerts</a></p></body></html>
