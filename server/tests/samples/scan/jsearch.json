@@ -1,0 +1,12 @@
+{"status": "OK", "request_id": "made-up", "data": {"cursor": null, "jobs": [
+  {"job_id": "j1", "job_title": "ML Intern", "employer_name": "Kaveri Labs", "job_employment_types": ["INTERN"],
+   "job_apply_link": "https://www.linkedin.com/jobs/view/1", "job_apply_is_direct": false,
+   "apply_options": [{"publisher": "Kaveri Labs", "apply_link": "https://careers.kaveri.example/ml", "is_direct": true}],
+   "job_city": "Pune", "job_state": "Maharashtra", "job_country": "IN", "job_is_remote": false},
+  {"job_id": "j2", "job_title": "Software Developer", "employer_name": "Tapti Soft", "job_employment_types": ["FULLTIME"],
+   "job_apply_link": "https://www.linkedin.com/jobs/view/2", "job_apply_is_direct": true, "apply_options": [],
+   "job_location": "Anywhere", "job_country": "IN", "job_is_remote": true},
+  {"job_id": "j3", "job_title": "Software Developer", "employer_name": "Old Hands", "required_experience_years": 6,
+   "job_apply_link": "https://jobs.sample.example/3"},
+  {"job_id": "j4", "job_title": "No employer given", "job_apply_link": "https://jobs.sample.example/4"}
+]}}

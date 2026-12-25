@@ -1,0 +1,6 @@
+{"count": 2, "results": [
+  {"id": "9001", "title": "<strong>Data Science</strong> Intern", "company": {"display_name": "Godavari Data"},
+   "location": {"display_name": "Hyderabad, Telangana", "area": ["India", "Telangana", "Hyderabad"]},
+   "redirect_url": "https://www.adzuna.example/land/ad/9001?se=abc", "created": "2027-01-04T10:00:00Z"},
+  {"id": "9002", "title": "Software Engineer", "company": {}, "redirect_url": "https://www.adzuna.example/land/ad/9002"}
+]}

@@ -1,0 +1,5 @@
+[{"id": "aa-1", "text": "Backend Developer", "hostedUrl": "https://jobs.sample.example/aa-1", "country": "IN",
+  "workplaceType": "hybrid", "createdAt": 1700000000000,
+  "categories": {"location": "Domlur", "allLocations": ["Domlur"], "commitment": "Full-time"}},
+ {"id": "aa-2", "text": "Data Analyst", "hostedUrl": "https://jobs.sample.example/aa-2", "country": "IN",
+  "workplaceType": "remote", "categories": {"location": "Pune", "commitment": "Internship"}}]
